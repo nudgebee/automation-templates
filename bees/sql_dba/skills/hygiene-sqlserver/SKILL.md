@@ -228,5 +228,5 @@ Evidence, not advice: no recommendation and no saving. Pricing is the platform's
     read it (VIEW ANY DEFINITION): say so;
   - each database's persisted features with `allowed_on_standard` as the query returned it, or
     "none". Databases in the server's list that are not in `databases` were not read: name them.
-- What the bee can't see, named once: whether jobs or the application rely on Enterprise-only
+- What the task agent can't see, named once: whether jobs or the application rely on Enterprise-only
   behaviour such as online index rebuilds or readable secondaries.

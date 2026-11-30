@@ -1,4 +1,4 @@
-# Once a week the bee works out last period's DORA numbers and adds them to the report issue.
+# Once a week the task agent works out last period's DORA numbers and adds them to the report issue.
 # A person can also start it by hand.
 triggers:
   - type: schedule

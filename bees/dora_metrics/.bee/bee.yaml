@@ -1,7 +1,7 @@
 schema: bee/v1
 name: dora_metrics                      # canonical: snake_case, fixed forever
-display_name: DORA Metrics Bee
-version: 0.3.0
+display_name: DORA Metrics
+version: 0.3.1
 description: Reports the four classic DORA metrics for this cluster once a week (deployment frequency, lead time for changes, change failure rate of changes, and time to restore of every HIGH alert), with the deploys and alerts behind each number and what changed since last week.
 author: { name: Nudgebee }
 
@@ -30,7 +30,7 @@ settings:
   prod_namespaces:
     type: string
     title: Production namespaces
-    description: Comma-separated namespaces that count as production. Empty means every namespace the bee is installed on.
+    description: Comma-separated namespaces that count as production. Empty means every namespace the task agent is installed on.
     default: ""
   failure_window_minutes:
     type: number
@@ -92,7 +92,7 @@ output:                                 # summary, evidence and runs are built i
       required: [target, metric, value]
 
 # The platform keeps the four metrics of every weekly report (one point a week) and the deploy,
-# change and failure counts per namespace and workload, for the bee's dashboard. A metric the run could not work
+# change and failure counts per namespace and workload, for the task agent's dashboard. A metric the run could not work
 # out is a warning finding ("Not available: <reason>"), never a 0. Any other finding is a caveat on a
 # metric that has a number (it rests on part of the data). The rule below adds one finding per
 # workload whose changes keep failing.

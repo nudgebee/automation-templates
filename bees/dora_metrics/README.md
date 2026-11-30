@@ -1,7 +1,7 @@
-# DORA Metrics Bee
+# DORA Metrics
 
 Once a week, works out the four DORA metrics for one cluster, adds them to a report issue, and keeps
-them on the bee's **DORA metrics** dashboard, week over week:
+them on the task agent's **DORA metrics** dashboard, week over week:
 
 1. **Deployment frequency:** new container images on production workloads per day, counted from the
    cluster's metrics (`kube_pod_container_info`, each pod named by its owner from `kube_pod_owner`),
@@ -22,7 +22,7 @@ them on the bee's **DORA metrics** dashboard, week over week:
 
 These are DORA's original four keys. DORA's current model has five, with failed deployment recovery
 time (recovery from a deploy that failed) instead of time to restore, and deployment rework rate.
-Both need each deploy, its rollbacks and the alerts it caused, which the bee can't read within its
+Both need each deploy, its rollbacks and the alerts it caused, which the task agent can't read within its
 budget on a busy cluster: the platform keeps no per-rollout record it can query, and its change
 events can't be told apart by image cheaply. The report and the dashboard name the four as they are
 measured, so they aren't read as DORA's current definitions or compared with its benchmarks.
@@ -44,7 +44,7 @@ Needs: a tracker (GitHub, GitLab or Jira) for the report. Optional: a GitHub or 
 for lead time, and the Argo CD integration for config-repository lead time.
 
 Limits in this version:
-- A failure is one HIGH alert, not a grouped incident; bees have no incident tool yet.
+- A failure is one HIGH alert, not a grouped incident; task agents have no incident tool yet.
 - Change failure rate counts every spec change, not only image deploys, since the platform's change
   events can't be told apart by image cheaply.
 - A rollback to an image run earlier in the period is not counted again; one build on two workloads

@@ -1,4 +1,4 @@
-# One of the bee's automations: opens, or adds to, the one pull request for a plan in one repo.
+# One of the task agent's automations: opens, or adds to, the one pull request for a plan in one repo.
 # Tier: unrestricted (scm.github.cli runs a script), so it asks first everywhere. It never merges.
 # A stable branch per plan and repo means a re-run adds to the open pull request instead of
 # opening another, and a pull request someone closed is never reopened.
@@ -108,12 +108,12 @@ definition:
             echo "result=unchanged url=${PREV#OPEN }"; exit 0
           fi
           git add -A
-          git -c user.name="K8s Upgrade Bee" -c user.email="k8s_upgrade@bees.invalid" commit -q -m "$TITLE"
+          git -c user.name="K8s Upgrade" -c user.email="k8s_upgrade@bees.invalid" commit -q -m "$TITLE"
           git push -q origin "$BRANCH"
           if [[ "$PREV" == OPEN* ]]; then
             echo "result=updated url=${PREV#OPEN }"
           else
-            URL=$(gh pr create --repo "$REPO" --head "$BRANCH" --title "$TITLE" --body "Opened by K8s Upgrade Bee.
+            URL=$(gh pr create --repo "$REPO" --head "$BRANCH" --title "$TITLE" --body "Opened by the K8s Upgrade task agent.
 
           $WHY")
             echo "result=created url=$URL"

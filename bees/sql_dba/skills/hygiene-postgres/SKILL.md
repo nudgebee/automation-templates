@@ -77,7 +77,7 @@ their statements name the parent table.
     statistics or the data's spread are the place to look, not a new index.
   - Its cost: roughly the size of the columns it holds (the table is `table_mb` MB), and every
     one of `writes` would also update it.
-  - Mark every advice **unverified**: the bee doesn't read query plans on PostgreSQL yet (EXPLAIN
+  - Mark every advice **unverified**: the task agent doesn't read query plans on PostgreSQL yet (EXPLAIN
     needs SELECT on the table, which a monitoring login doesn't have). With `hypopg` installed and
     SELECT granted, a person can check it: `SELECT hypopg_create_index('CREATE INDEX ON ...')`,
     then `EXPLAIN` the statement.

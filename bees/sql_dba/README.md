@@ -1,20 +1,20 @@
-# SQL DBA Bee
+# SQL DBA
 
 Checks SQL Server, PostgreSQL and MySQL databases the way a DBA would: daily hygiene, every six
 hours the deadlocks and blocking that repeat, and every day on SQL Server the waits, the top
-queries, the critical queries over time and the queries that got slower, with the code behind them. Findings live on the Bee
+queries, the critical queries over time and the queries that got slower, with the code behind them. Findings live on the task agent's
 page; the team hears about them in the report channel only when something changed. Every fix is a
-plan for a person. The bee sends only read queries, and before each run it checks that its login
+plan for a person. The task agent sends only read queries, and before each run it checks that its login
 can do nothing more than read. That check is not a guarantee: the guarantee is giving it a
 read-only login.
 
 ## v0.6 (this version)
 What changed since v0.5:
 - **Fix pull requests by the code agent.** For a deadlock pattern that repeats, or a query that
-  regressed, the bee no longer reads the repositories itself. It asks the code agent, through its
+  regressed, the task agent no longer reads the repositories itself. It asks the code agent, through its
   automation "Open a database fix pull request" (`open_fix_pr`), to find the code that sends the
   statements in the database's repository and open one pull request with the fix, or say why
-  nothing should change. Every ask waits for a person's approval on the Bee page.
+  nothing should change. Every ask waits for a person's approval on the task agent's page.
   - The statements go to the code agent with their literal values replaced by `?`; no instance
     names or row values reach it or the pull request.
   - Each pattern or query is asked about once per repository, one ask at a time per database and
@@ -27,11 +27,11 @@ What changed since v0.5:
 - **`repos` per database:** `name=owner/repo` gives a database its own repository; a plain
   `owner/repo` still applies to every database, tried in the order written (a repository where the
   code agent finds nothing is skipped).
-- **GitHub access is write** (the code agent opens the pull request). The bee itself has no GitHub
+- **GitHub access is write** (the code agent opens the pull request). The task agent itself has no GitHub
   tool any more, so it can't read a pull request's state: the deadlock finding closing is the sign
   a fix worked. The code agent reads GitHub through the tenant's GitHub integrations, not only the
   one picked at install.
-- The asks and their answers are the bee's plan, kept by the platform between sweeps. Runs by hand
+- The asks and their answers are the task agent's plan, kept by the platform between sweeps. Runs by hand
   never ask.
 - Notes written before 0.6.0 keep their code until their pattern is asked about and answered.
 - **One subject per deadlock pattern** (0.6.1): a deadlock's subject names each statement once,
@@ -58,7 +58,7 @@ What changed since v0.4:
 - **Index advice, PostgreSQL** (`index_advice`, daily hygiene, 0.5.7): the large tables queries
   read whole again and again (`pg_stat_user_tables`), each with the `pg_stat_statements`
   statements that took the most time on it and its existing indexes, and one advice per table
-  from those statements' filters, with the table's size and writes. Unverified: the bee doesn't
+  from those statements' filters, with the table's size and writes. Unverified: the task agent doesn't
   read PostgreSQL plans yet.
 - **Lock waits, SQL Server** (`perf_lock_waits`, daily performance, 0.5.6): how much of the last
   24 hours' Query Store wait time was lock waits, with the severity decided by the query, and the
@@ -76,7 +76,7 @@ What changed since v0.4:
   platform's baseline rule has no floor (a quiet database going from 1 session to 2 would open
   one), so their rules come with that floor, once 14 days of history exist.
 - **Tickets:** a critical hygiene finding, a repeating deadlock and a regressed query offer a
-  ticket on the Bee page ("needs a ticket"), one per episode; a second click comments on it.
+  ticket on the task agent's page ("needs a ticket"), one per episode; a second click comments on it.
 
 ## v0.4
 - **Preflight:** the database is reachable, and its login can only read. A database whose login can
@@ -101,18 +101,18 @@ What changed since v0.4:
   - when it moved, reads the deadlocks themselves (SQL Server `system_health`; PostgreSQL and
     MySQL from their logs on RDS, Cloud SQL or the account's log store) and groups them by
     pattern;
-  - SQL Server's counter is the whole server's, so it only decides whether to look. The bee reads
+  - SQL Server's counter is the whole server's, so it only decides whether to look. The task agent reads
     only the deadlocks that involve each database (a session in it, or a lock on its rows), so a
     deadlock on one database of a server isn't charged to the others. `system_health` keeps a few
     files of events, so on a busy server a database's count is a floor;
   - hands a pattern to the code agent, which finds the code in the database's repository and opens
     one fix pull request once a person approves; without `repos`, the app's error line and traces
     name the service. The note says what deadlocks, where in the code, and how to fix it.
-- **The platform decides what repeats:** the bee reports numbers; rules open a finding when a
+- **The platform decides what repeats:** the task agent reports numbers; rules open a finding when a
   pattern deadlocks twice in 7 days (critical at twice a day), when the counter moves twice in 7
   days and the statements can't be read (PostgreSQL and MySQL; on SQL Server, where
   `system_health` runs by default, a run that can't read it is `partial` and says why), and when
-  a sweep finds a session blocked for 30s or more twice in 7 days. Live blocking alerts are the product's alert path, not the bee's.
+  a sweep finds a session blocked for 30s or more twice in 7 days. Live blocking alerts are the product's alert path, not the task agent's.
 - **Performance sweep, daily, SQL Server** (`skills/performance-sqlserver`, from Query Store and
   `sys.dm_os_wait_stats`):
   - **waits** per server: the wait types with at least 1% of the server's wait time, as a
@@ -138,7 +138,7 @@ What changed since v0.4:
   by pattern, and blocked seconds by database; SQL Server wait time by wait type, critical
   queries' average time, and regressed queries per day.
 
-v0.1's ledger issue and weekly report are gone: the Bee page and the report channel replace them.
+v0.1's ledger issue and weekly report are gone: the task agent's page and the report channel replace them.
 
 Baselines (critical queries) only ever warn: a platform rule of that kind has no critical level.
 Query Store must be collecting: a full (read-only) store is reported as not checked, not as an
@@ -162,7 +162,7 @@ and the performance sweep on PostgreSQL and MySQL.
   - Cloud SQL: Cloud Logging, read through the GCP account (`roles/logging.viewer`);
   - MySQL anywhere: `innodb_print_all_deadlocks = ON`.
 
-  Without logs the bee still counts deadlocks and says the statements are unavailable.
+  Without logs the task agent still counts deadlocks and says the statements are unavailable.
 - **Query Store on** for each SQL Server database the performance sweep should read
   (`ALTER DATABASE ... SET QUERY_STORE = ON`); the hygiene sweep flags those where it's off.
 - **Install settings:** `databases` as `name:engine:database` entries; `repos` (`name=owner/repo`
@@ -171,9 +171,9 @@ and the performance sweep on PostgreSQL and MySQL.
   (`name:0xHASH`, from the Top queries finding) for the queries to follow day by day.
 - **Several databases on one SQL Server:** add the same server label to each entry
   (`orders:mssql:orders:prod-sql-1`, on RDS the instance identifier), so the server checks and the
-  waits run once per server. Without it the bee says which entries share a server, and each
+  waits run once per server. Without it the task agent says which entries share a server, and each
   entry reports the server's checks again.
 - **At install, pick one integration for each engine you use,** even when there are several.
-  That choice gives the bee read access to that engine's integrations. An engine left without a
+  That choice gives the task agent read access to that engine's integrations. An engine left without a
   pick has every database report `unreachable`. Pick the GitHub integration that can write to
   `repos`: the code agent opens its pull requests there.

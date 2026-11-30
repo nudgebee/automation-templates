@@ -1,11 +1,11 @@
 title: Database health
-description: What the SQL DBA bee found on its databases, day by day, and their deadlocks and blocking. Installed with the bee.
+description: What the SQL DBA task agent found on its databases, day by day, and their deadlocks and blocking. Installed with the task agent.
 definition:
   time_from: now-30d
   panels:
     - id: 1
       title: Open findings
-      description: Findings on the latest day the bee checked.
+      description: Findings on the latest day the task agent checked.
       type: stat
       datasource: nudgebee
       grid_pos: { x: 0, y: 0, w: 6, h: 4 }
@@ -50,7 +50,7 @@ definition:
             limit: 500
     - id: 4
       title: Checks not run
-      description: Checks the bee could not run on the latest day (database unreachable, a query failed, or the run stopped early).
+      description: Checks the task agent could not run on the latest day (database unreachable, a query failed, or the run stopped early).
       type: stat
       datasource: nudgebee
       grid_pos: { x: 6, y: 4, w: 6, h: 4 }
@@ -170,7 +170,7 @@ definition:
             limit: 500
     - id: 12
       title: Blocked seconds, by database
-      description: How long sessions blocked on a lock had waited when the bee looked, every six hours; the day's last reading. A finding opens when two sweeps in 7 days see a session blocked for 30s or more.
+      description: How long sessions blocked on a lock had waited when the task agent looked, every six hours; the day's last reading. A finding opens when two sweeps in 7 days see a session blocked for 30s or more.
       type: timeseries
       datasource: nudgebee
       grid_pos: { x: 0, y: 46, w: 12, h: 8 }
@@ -230,7 +230,7 @@ definition:
             limit: 500
     - id: 16
       title: Connections, by database
-      description: Clients connected to each database when the bee looked, every six hours; the day's average of those readings. The bee is learning each database's usual range from these; no finding opens on them yet.
+      description: Clients connected to each database when the task agent looked, every six hours; the day's average of those readings. The task agent is learning each database's usual range from these; no finding opens on them yet.
       type: timeseries
       datasource: nudgebee
       grid_pos: { x: 0, y: 78, w: 6, h: 8 }
@@ -245,7 +245,7 @@ definition:
             limit: 500
     - id: 17
       title: Query CPU per day, by database (SQL Server)
-      description: CPU milliseconds of the queries Query Store kept in the 24 hours before each daily sweep. The bee is learning each database's usual range from these; no finding opens on them yet.
+      description: CPU milliseconds of the queries Query Store kept in the 24 hours before each daily sweep. The task agent is learning each database's usual range from these; no finding opens on them yet.
       type: timeseries
       datasource: nudgebee
       grid_pos: { x: 6, y: 78, w: 6, h: 8 }

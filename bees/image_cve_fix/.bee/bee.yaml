@@ -1,7 +1,7 @@
 schema: bee/v1
 name: image_cve_fix                     # canonical: snake_case, fixed forever
-display_name: Image CVE Fix Bee
-version: 1.5.1
+display_name: Image CVE Fix
+version: 1.5.2
 description: Brings down fixable Critical and High CVEs on the images running in the namespaces you choose. For each image it finds the cheapest fix that works, scans a newer version before asking to upgrade, opens the pull request, and proves the result on the running image.
 author: { name: Nudgebee }
 
@@ -20,12 +20,12 @@ settings:
   namespaces:
     type: string
     title: Namespaces
-    description: Comma-separated namespaces to work on. The bee refuses to run without them.
+    description: Comma-separated namespaces to work on. The task agent refuses to run without them.
     required: true
   own_repos:
     type: string
     title: Repositories that build your images
-    description: "Comma-separated `image prefix=owner/repo` pairs, e.g. `ghcr.io/acme/=acme/platform`. For an image under a listed prefix the bee asks the code agent to choose a fix and open one pull request in that repository; other images you build get a written next step."
+    description: "Comma-separated `image prefix=owner/repo` pairs, e.g. `ghcr.io/acme/=acme/platform`. For an image under a listed prefix the task agent asks the code agent to choose a fix and open one pull request in that repository; other images you build get a written next step."
     required: false
 
 output:                                 # summary, evidence and runs are built in
@@ -68,7 +68,7 @@ output:                                 # summary, evidence and runs are built i
   plan:
     type: object
 
-# The Bee page is the report: one finding per image with fixable Critical or High CVEs (its fix, its
+# The task agent's page is the report: one finding per image with fixable Critical or High CVEs (its fix, its
 # pull request), the totals and what each fix cleared on the dashboard. The plan (each image's state,
 # open scans, pull requests, declined versions) is kept by the platform and handed to the next run.
 findings:

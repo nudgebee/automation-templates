@@ -25,7 +25,7 @@ One query (below, per engine). Report these metrics as read, whatever happens ne
 - `{target, metric: blocked_seconds, value: <blocked_seconds>}`;
 - `{target, metric: long_blocks, value: <long_blocks>}` (1 when a session has waited 30s or more, else 0).
 - `{target, metric: sessions, value: <sessions>}`: the clients connected to this database now
-  (MySQL: to this schema), the bee's own session included. The platform keeps them to learn each
+  (MySQL: to this schema), the task agent's own session included. The platform keeps them to learn each
   database's usual number of connections; no rule reads them yet.
 
 Then compare the counter with the value `<bee_metrics>` gives, by equality only:
@@ -63,7 +63,7 @@ say in `evidence` that blocked seconds count from the query's start.
 
 ### MySQL
 The deadlock and blocking numbers are per server; `sessions` is this schema's. It needs the
-`PROCESS` right the bee's login has: without it MySQL shows only the bee's own session, so a
+`PROCESS` right the task agent's login has: without it MySQL shows only the task agent's own session, so a
 `sessions` of 1 on a busy schema means the right is missing; say so in `evidence` and leave it out.
 
 `SELECT (SELECT SUM_ERROR_RAISED FROM performance_schema.events_errors_summary_global_by_error WHERE ERROR_NAME = 'ER_LOCK_DEADLOCK') AS deadlocks_total, (SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT') AS blocked_sessions, (SELECT COALESCE(SUM(TIMESTAMPDIFF(SECOND, trx_wait_started, NOW())), 0) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT') AS blocked_seconds, (SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT' AND trx_wait_started < NOW() - INTERVAL 30 SECOND) THEN 1 ELSE 0 END) AS long_blocks, (SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB = DATABASE()) AS sessions, UTC_TIMESTAMP() AS read_at`

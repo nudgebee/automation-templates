@@ -1,4 +1,4 @@
-# One of the bee's automations: opens, or adds to, the one pull request for a plan in one repo.
+# One of the task agent's automations: opens, or adds to, the one pull request for a plan in one repo.
 # Tier: unrestricted (scm.github.cli runs a script), so it asks first everywhere. It never merges.
 # A stable branch per plan and repo means a re-run adds to the open pull request instead of
 # opening another, and a pull request someone closed is never reopened.
@@ -112,14 +112,14 @@ definition:
             echo "result=unchanged url=${PREV#OPEN }"; exit 0
           fi
           git add -A
-          git -c user.name="Image CVE Fix Bee" -c user.email="image_cve_fix@bees.invalid" commit -q -m "$TITLE"
+          git -c user.name="Image CVE Fix" -c user.email="image_cve_fix@bees.invalid" commit -q -m "$TITLE"
           git push -q origin "$BRANCH"
           if [[ "$PREV" == OPEN* ]]; then
             echo "result=updated url=${PREV#OPEN }"
           else
             URL=$(gh pr create --repo "$REPO" --head "$BRANCH" --title "$TITLE" --body "$DESC
 
-          <sub>Opened by Image CVE Fix Bee. It never merges. Close this pull request to decline the upgrade, and the bee won't propose it again.</sub>")
+          <sub>Opened by the Image CVE Fix task agent. It never merges. Close this pull request to decline the upgrade, and the task agent won't propose it again.</sub>")
             echo "result=created url=$URL"
           fi
   timeout: "10m"
