@@ -1,4 +1,4 @@
-# Once a day the bee looks at where each cluster's upgrade stands and does the next step.
+# Once a day the task agent looks at where each cluster's upgrade stands and does the next step.
 # A person can also start it by hand. It never waits inside a run.
 triggers:
   - type: schedule

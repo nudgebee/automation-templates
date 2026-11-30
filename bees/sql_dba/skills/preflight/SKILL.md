@@ -1,6 +1,6 @@
 ---
 name: preflight
-description: Before checking a database, make sure the bee reached the right one and that its login can only read.
+description: Before checking a database, make sure the task agent reached the right one and that its login can only read.
 ---
 # Preflight
 
@@ -29,7 +29,7 @@ It returns `can_write` (a count of rights beyond reading), the connected databas
    - skip the database.
 
    The query counts every right outside a read-only allowlist: server and database permissions
-   (on SQL Server, any but the `VIEW ...` ones, which only show, and CONNECT, SELECT, SHOWPLAN, REFERENCES), write rights on any table, EXECUTE on procedures, schema CREATE, superuser-like roles, and (MySQL) granted roles, which it can't see into. Fix: give the bee a login with only:
+   (on SQL Server, any but the `VIEW ...` ones, which only show, and CONNECT, SELECT, SHOWPLAN, REFERENCES), write rights on any table, EXECUTE on procedures, schema CREATE, superuser-like roles, and (MySQL) granted roles, which it can't see into. Fix: give the task agent a login with only:
    - SQL Server: `VIEW SERVER STATE`, `VIEW DATABASE STATE`, `VIEW DEFINITION`;
    - PostgreSQL: `pg_monitor`;
    - MySQL: `SELECT`, `PROCESS`, `SHOW VIEW`.
@@ -54,4 +54,4 @@ It returns `can_write` (a count of rights beyond reading), the connected databas
 
 A skipped database gets only that one finding and no `checked` entries, so it shows as "not checked".
 
-This is a check, not a guarantee. The guarantee is the read-only login. The bee still sends only reads, as its agent instructions say.
+This is a check, not a guarantee. The guarantee is the read-only login. The task agent still sends only reads, as its agent instructions say.

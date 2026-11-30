@@ -1,5 +1,5 @@
 title: Image CVEs
-description: Fixable Critical and High CVEs on the images the bee looks after, day by day, what each fix cleared, and the pull requests it opened. Installed with the bee.
+description: Fixable Critical and High CVEs on the images the task agent looks after, day by day, what each fix cleared, and the pull requests it opened. Installed with the task agent.
 definition:
   time_from: now-30d
   panels:
@@ -50,7 +50,7 @@ definition:
             limit: 500
     - id: 4
       title: CVEs fixed this week
-      description: CVEs gone from running images whose fix the bee proved this week (new image running, pods healthy, scan clean).
+      description: CVEs gone from running images whose fix the task agent proved this week (new image running, pods healthy, scan clean).
       type: stat
       datasource: nudgebee
       grid_pos: { x: 9, y: 0, w: 3, h: 4 }

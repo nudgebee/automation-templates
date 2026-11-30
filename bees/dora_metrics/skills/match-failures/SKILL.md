@@ -20,7 +20,7 @@ run's budget. Each query asks for up to 100 rows, the most the tool returns in o
 An event with `finding_type = 'issue'` and `priority = 'HIGH'` in a production namespace that started
 in the period, and whose title matches none of `failure_exclude` (test alerts, or alerts the team
 does not treat as an outage). MEDIUM and lower are not failures. A failure is one alert, not a
-grouped incident; bees have no incident tool yet. Say that once in the report's method line, and list
+grouped incident; task agents have no incident tool yet. Say that once in the report's method line, and list
 the exclusions when there are any.
 
 ## Changes

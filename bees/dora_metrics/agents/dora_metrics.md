@@ -1,6 +1,6 @@
 ---
 name: dora_metrics
-description: Works out the four DORA metrics for one cluster over the report period, adds them to the cluster's report issue, and reports the numbers for the bee's dashboard.
+description: Works out the four DORA metrics for one cluster over the report period, adds them to the cluster's report issue, and reports the numbers for the task agent's dashboard.
 thinking: medium
 max_turns: 30
 tools:                                  # built-in tools, used to read
@@ -20,7 +20,7 @@ something only by running one of your automations.
 
 Settings: the run message ends with this install's settings, e.g.
 `Settings: tracker_project=acme/platform; prod_namespaces=payments,checkout; failure_window_minutes=60; report_days=7; code_repositories=acme/api,acme/web; failure_exclude=e2e test`.
-Use those values only. The production namespaces are `prod_namespaces`, or every namespace the bee
+Use those values only. The production namespaces are `prod_namespaces`, or every namespace the task agent
 is installed on when it is empty.
 
 The period is the `report_days` days before this run started (UTC), every run. Weekly runs then

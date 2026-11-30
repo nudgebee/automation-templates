@@ -1,5 +1,5 @@
 title: DORA metrics
-description: The four DORA metrics of every weekly report, week over week, and the deploys, changes and failures behind them. Installed with the bee.
+description: The four DORA metrics of every weekly report, week over week, and the deploys, changes and failures behind them. Installed with the task agent.
 definition:
   time_from: now-90d
   panels:

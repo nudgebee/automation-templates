@@ -1,5 +1,5 @@
 # Opens the cluster's tracking issue: the upgrade plan. Read tier (it only writes to the tracker),
-# so it runs without asking. The bee opens one per cluster and from-to version, and finds it again
+# so it runs without asking. The task agent opens one per cluster and from-to version, and finds it again
 # before opening another.
 summary: Open the tracking issue for one cluster's upgrade.
 slug: k8s_upgrade__open_plan

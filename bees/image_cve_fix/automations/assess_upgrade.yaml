@@ -1,4 +1,4 @@
-# Works out how confident the bee may be that an upgrade won't break anything. Read tier (one script
+# Works out how confident the task agent may be that an upgrade won't break anything. Read tier (one script
 # step, no outside call), so it runs without asking. The level is computed here, never by the model:
 # the scan verdict, the version distance (from the two versions) and the OS family decide it; the
 # signals the agent read (release notes, chart values, Kubernetes APIs) can only lower it.
