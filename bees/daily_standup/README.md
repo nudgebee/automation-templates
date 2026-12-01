@@ -2,26 +2,31 @@
 
 Runs the team's standup in a Slack thread, like an async standup bot.
 
-Every working evening (19:00 IST, Monday to Friday) the task agent:
+Every evening at 19:00 IST, on the team's working days, the task agent:
 
-1. **Closes today.** It reads today's standup thread, posts a `Standup summary` reply (one line per
-   person, and who didn't reply), and keeps each person's update: what they got done, what they are
-   working on, and their blockers. A blocker stays open until the person says it is resolved.
-2. **Posts the next working day's questions** in a new thread, mentioning everyone on the team:
-   what did you get done, what are you working on, anything blocking you. People reply in the thread
-   any time before 19:00 that day.
-3. **On Fridays, sums up the week:** 2 to 3 lines per person, posted to the channel.
+1. **Closes today.** It reads today's standup thread and posts a `Standup summary` reply: one line per
+   person, who didn't reply, and who is out of office. It keeps each person's update (what they got
+   done, what they're working on, blockers). A blocker stays open until the person says it's resolved.
+   Replies that came in after yesterday's close are added to today's update, marked late.
+2. **Posts the next working day's questions** in a new thread and mentions everyone who isn't out of
+   office: what did you get done, what are you working on, anything blocking you.
+3. **On the week's last working day, sums up the week:** 2 to 3 lines per person, and how many days
+   each person replied.
 
-Every update is kept on the task agent's **Daily standup** dashboard: done and plan per person and
-day, open blockers, who replied each week, and weekly summaries.
+**Out of office:** a person replies "ooo until <date>" in a standup thread, or an admin lists planned
+leave in the **Out of office** setting. Out-of-office days are not counted as missed.
+
+**Not replying:** after **Flag after missed days** working days in a row without a reply, the person is
+flagged on the task agent's page and in the summary.
+
+The **Daily standup** dashboard shows attendance per person and month (days asked, replied, out of
+office), the people not replying, open blockers, every update by person and day, and weekly summaries.
 
 ## Setup
 - **Team**: `name:slack_member_id` per person, comma-separated.
 - **Standup channel**: the Slack channel. The Nudgebee Slack app must be in it.
+- **Working days**: for example `mon,tue,wed,thu,fri,sat` for a six-day week.
 
 ## Limits
 - Replies go in the channel thread, not in a direct message to the Slack app.
-- A day's update is what the person wrote in that day's thread by 19:00; later replies count for the
-  next day.
-- One time zone (IST) and one schedule for the whole team. No reminders yet. There are no holidays:
-  pause the task agent on a team holiday.
+- One time zone (IST) and one time (19:00) for the whole team. No reminders yet.

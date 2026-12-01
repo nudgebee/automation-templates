@@ -1,10 +1,10 @@
-# Every working evening (19:00 IST) the task agent closes today's standup and drafts the next
-# working day's. A person can also start it by hand.
+# Every evening (19:00 IST) the task agent closes today's standup and posts the next working day's
+# questions. On a day that isn't in working_days it stops at once. A person can also start it by hand.
 triggers:
   - type: schedule
     name: daily
     params:
-      cron: "30 13 * * 1-5"
+      cron: "30 13 * * *"
       evidence: "Evening standup run."
     dedupe: "daily"
     window: 1h

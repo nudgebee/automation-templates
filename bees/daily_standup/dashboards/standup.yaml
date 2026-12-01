@@ -1,14 +1,48 @@
 title: Daily standup
-description: Every person's standup updates by day, their open blockers, who replied, and weekly summaries. Installed with the task agent.
+description: Each person's attendance (days asked, replied and out of office), their standup updates by day, open blockers, and weekly summaries. Installed with the task agent.
 definition:
   time_from: now-30d
   panels:
+    - id: 8
+      title: Attendance per month
+      description: Per person and month - working days asked (out-of-office days excluded), days replied, and days out of office.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 0, w: 6, h: 8 }
+      options:
+        columns: [{ name: target, title: Person }, { name: metric, title: What }, { name: sum_amount, title: Days }, { name: day, title: Month }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_amounts_v2
+            columns: [{ name: day, expr: date_unit, args: [month] }, { name: target }, { name: metric }, { name: sum_amount }]
+            where: { _and: [ { _binary: { metric: { _in: [asked, replied, ooo] } } } ] }
+            order_by: [{ column: day, order: desc }, { column: target, order: asc }, { column: metric, order: asc }]
+            limit: 300
+    - id: 9
+      title: Not replying
+      description: People who haven't replied for the set number of working days in a row.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 6, y: 0, w: 6, h: 8 }
+      options:
+        columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: What }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: day }, { name: target }, { name: title }]
+            where: { _and: [ { _binary: { check: { _eq: no_reply } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 100
     - id: 1
       title: Open blockers
       description: Blockers people raised in the standup thread, as of each evening's close.
       type: table
       datasource: nudgebee
-      grid_pos: { x: 0, y: 0, w: 12, h: 6 }
+      grid_pos: { x: 0, y: 8, w: 12, h: 6 }
       options:
         columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: Blocker }, { name: detail, title: Detail }]
       targets:
@@ -25,7 +59,7 @@ definition:
       description: One a day per person who replied in that day's standup thread.
       type: bar
       datasource: nudgebee
-      grid_pos: { x: 0, y: 6, w: 12, h: 7 }
+      grid_pos: { x: 0, y: 14, w: 12, h: 7 }
       targets:
         - ref_id: A
           time_column: day
@@ -40,7 +74,7 @@ definition:
       description: What each person said they got done, from their reply in that day's thread.
       type: table
       datasource: nudgebee
-      grid_pos: { x: 0, y: 13, w: 12, h: 8 }
+      grid_pos: { x: 0, y: 21, w: 12, h: 8 }
       options:
         columns: [{ name: target, title: Person }, { name: day, title: Day }, { name: title, title: Headline }, { name: detail, title: Done }]
       targets:
@@ -57,7 +91,7 @@ definition:
       description: What each person said they were working on that day.
       type: table
       datasource: nudgebee
-      grid_pos: { x: 0, y: 21, w: 12, h: 8 }
+      grid_pos: { x: 0, y: 29, w: 12, h: 8 }
       options:
         columns: [{ name: target, title: Person }, { name: day, title: Day }, { name: title, title: Headline }, { name: detail, title: Plan }]
       targets:
@@ -74,7 +108,7 @@ definition:
       description: Each person's week, written every Friday from that week's standups.
       type: table
       datasource: nudgebee
-      grid_pos: { x: 0, y: 29, w: 12, h: 8 }
+      grid_pos: { x: 0, y: 37, w: 12, h: 8 }
       options:
         columns: [{ name: target, title: Person }, { name: day, title: Week ending }, { name: detail, title: Summary }]
       targets:
