@@ -7,4 +7,4 @@ triggers:
       cron: "30 13 * * 1-5"
       evidence: "Evening standup run."
     dedupe: "daily"
-    window: 12h
+    window: 1h

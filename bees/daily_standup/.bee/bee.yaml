@@ -1,7 +1,7 @@
 schema: bee/v1
 name: daily_standup                      # canonical: snake_case, fixed forever
 display_name: Daily Standup
-version: 0.2.1
+version: 0.2.2
 description: Runs the team's daily standup in a Slack thread. Every working evening it posts the next day's standup questions, and at the end of that day reads everyone's replies, posts a summary and keeps each person's update and blockers on the task agent's dashboard, with a weekly summary per person on Fridays.
 author: { name: Nudgebee }
 
