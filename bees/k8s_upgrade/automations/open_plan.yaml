@@ -22,4 +22,7 @@ definition:
         project_key: "{{ Inputs.project_key }}"
         title: "{{ Inputs.title }}"
         description: "{{ Inputs.description }}"
+  output:
+    result: created
+    links: '[{"label": "Tracking issue", "url": "{{ Tasks.create.output.url }}"}]'
   timeout: "2m"
