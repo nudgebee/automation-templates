@@ -28,7 +28,7 @@ The roster is the team: each person's name and Slack member ID.
 The run message says it:
 - "Morning run": do **Ask**.
 - "Close run": do **Close**.
-- Started by hand: do Close if it is after 12:45 IST, otherwise Ask.
+- Started by hand: do Close if it is after 23:45 IST, otherwise Ask.
 
 ## Dates
 The current date and time are in your instructions. Work in IST (UTC+5:30).
@@ -81,7 +81,7 @@ The run keeps going for hours while people answer. Its answer says it is waiting
 
 Ask writes no findings or metrics: `checked`, `findings` and `metrics` are empty. Verdict `asked`.
 
-## Close (12:45 IST, E is a working day)
+## Close (23:45 IST, E is a working day)
 1. **No `asked` for E** (the morning run didn't happen): post nothing and write no findings or metrics.
    Verdict `none`, and say why in `summary`.
 2. **Read the answers:** `workflow_execution_get` on `asked[E].execution_id`. Its result has one entry per person
