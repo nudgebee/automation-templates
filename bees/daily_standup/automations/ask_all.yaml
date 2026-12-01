@@ -9,7 +9,7 @@ version: 1.0.0
 definition:
   version: "v1"
   inputs:
-    - { id: people, type: array, required: true, description: "One entry per person: {name, slack_id}" }
+    - { id: slack_ids, type: array, required: true, description: "Slack member IDs, one string per person, e.g. [\"U012AB3CD\", \"U034EF5GH\"]" }
     - { id: message, type: string, required: true, description: "The questions, in Slack mrkdwn" }
     - { id: window_minutes, type: number, required: true, description: "How long replies count as answers, 1 to 1440" }
   triggers:
@@ -18,20 +18,19 @@ definition:
     - id: each
       type: core.foreach
       params:
-        items: "{{ Inputs.people | tojson }}"
-        item: "person"
+        items: "{{ Inputs.slack_ids | tojson }}"
+        item: "slack_id"
         tasks:
           - id: dm
             type: notifications.dm
             params:
               provider: slack
-              user_id: "{{ LoopItem.person.slack_id }}"
+              user_id: "{{ LoopItem.slack_id }}"
               message: "{{ Inputs.message }}"
               expect_reply: true
               reply_window_minutes: "{{ Inputs.window_minutes }}"
         output:
-          name: "{{ LoopItem.person.name }}"
-          slack_id: "{{ LoopItem.person.slack_id }}"
+          slack_id: "{{ LoopItem.slack_id }}"
           message_id: "{{ Tasks['dm'].output.message_id }}"
           awaiting_reply: "{{ Tasks['dm'].output.awaiting_reply }}"
   timeout: "5m"

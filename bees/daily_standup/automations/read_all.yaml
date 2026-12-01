@@ -8,7 +8,7 @@ version: 1.0.0
 definition:
   version: "v1"
   inputs:
-    - { id: asked, type: array, required: true, description: "One entry per person: {name, slack_id, message_id} from ask_all" }
+    - { id: asked, type: array, required: true, description: "One string per person, slack_id:message_id, e.g. [\"U012AB3CD:1764650000.123456\"]" }
   triggers:
     - type: manual
   tasks:
@@ -16,16 +16,15 @@ definition:
       type: core.foreach
       params:
         items: "{{ Inputs.asked | tojson }}"
-        item: "person"
+        item: "entry"
         tasks:
           - id: read
             type: notifications.read_dm
             params:
               provider: slack
-              user_id: "{{ LoopItem.person.slack_id }}"
-              message_id: "{{ LoopItem.person.message_id }}"
+              user_id: "{{ LoopItem.entry | regex_replace(':.*$', '') }}"
+              message_id: "{{ LoopItem.entry | regex_replace('^[^:]*:', '') }}"
         output:
-          name: "{{ LoopItem.person.name }}"
-          message_id: "{{ LoopItem.person.message_id }}"
+          entry: "{{ LoopItem.entry }}"
           messages: "{{ Tasks['read'].output.messages | tojson }}"
   timeout: "5m"
