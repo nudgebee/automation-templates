@@ -105,7 +105,7 @@ definition:
             limit: 300
     - id: 7
       title: Weekly summaries
-      description: Each person's week, written every Friday from that week's standups.
+      description: Each person's week, written on the last working day of the week from that week's standups.
       type: table
       datasource: nudgebee
       grid_pos: { x: 0, y: 37, w: 12, h: 8 }

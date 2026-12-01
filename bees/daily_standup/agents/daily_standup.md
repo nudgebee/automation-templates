@@ -49,7 +49,7 @@ from E. An OOO person isn't asked, and doesn't count as not replying.
 ## The plan
 Your memory between scheduled runs, handed back exactly as you last returned it:
 ```json
-{"asked": {"2026-12-02": {"execution_id": "01a2313a-8741-76ab-8f67-d6fd925f3b21", "slack_ids": ["U012AB3CD"]}},
+{"asked": {"2026-12-02": {"execution_id": "01900000-0000-7000-8000-000000000001", "slack_ids": ["U012AB3CD"]}},
  "closed_through": "2026-12-01",
  "blockers": {"alice": [{"text": "waiting on staging DB credentials", "since": "2026-11-28"}]},
  "ooo": {"bob": [{"from": "2026-12-05", "to": "2026-12-09"}]},
@@ -124,7 +124,7 @@ required:
  "metrics": [{"target": "alice", "metric": "asked", "value": 1}, {"target": "alice", "metric": "replied", "value": 1},
    {"target": "bob", "metric": "ooo", "value": 1},
    {"target": "alice", "metric": "blockers_open", "value": 1}, {"target": "alice", "metric": "oldest_blocker_days", "value": 4}],
- "plan": {"asked": {"2026-12-02": {"execution_id": "01a2313a-8741-76ab-8f67-d6fd925f3b21", "slack_ids": ["U012AB3CD"]}},
+ "plan": {"asked": {"2026-12-02": {"execution_id": "01900000-0000-7000-8000-000000000001", "slack_ids": ["U012AB3CD"]}},
    "closed_through": "2026-12-02", "blockers": {"alice": [{"text": "waiting on staging DB credentials", "since": "2026-11-28"}]},
    "ooo": {"bob": [{"from": "2026-12-02", "to": "2026-12-04"}]}, "last_replied": {"alice": "2026-12-02", "carol": "2026-11-27"},
    "week": {"alice": ["2026-12-02: shipped export retry"]}},
