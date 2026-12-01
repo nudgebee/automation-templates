@@ -10,18 +10,18 @@ On each working day:
    their update is posted to the standup channel. Their answers get a ✅ instead of a Nubi reply;
    anything else they send the app still goes to Nubi. The first question waits until the 23:00
    deadline, the others 15 minutes each.
-2. **23:45 IST: closes the day.** The task agent reads everyone's answers, posts a short `Standup
-   summary` to the channel (how many replied, who didn't, who is out of office, open blockers), and
-   keeps each person's update: what they got done, what they're working on, and their blockers. A
-   blocker stays open until the person says it's resolved.
-3. **On the week's last working day, sums up the week:** 2 to 3 lines per person, and how many days
-   each person replied.
+2. **23:45 IST: closes the day.** The task agent reads everyone's answers and records on its
+   dashboard who replied, who didn't and who was out of office, and each person's update: what they got
+   done, what they're working on, and their blockers. It posts nothing to Slack. A blocker stays open
+   until the person says it's resolved.
+3. **On the week's last working day, sums up the week** on the dashboard: 2 to 3 lines per person,
+   and how many days each person replied.
 
 **Out of office:** a person answers the first question with "ooo until <date>", or an admin lists planned leave in the **Out
 of office** setting. Out-of-office days are not counted as missed, and the person isn't asked.
 
 **Not replying:** after **Flag after missed days** working days in a row without a reply, the person is
-flagged on the task agent's page and in the summary.
+flagged on the task agent's page.
 
 The **Daily standup** dashboard shows attendance per person and month (days asked, replied, out of
 office), the people not replying, open blockers, every update by person and day, and weekly summaries.
