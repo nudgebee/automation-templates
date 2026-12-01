@@ -1,0 +1,23 @@
+# Posts one reply in a standup thread. Change tier: runs without asking outside production.
+summary: Reply in a standup thread.
+slug: daily_standup__reply
+name: "Reply in a standup thread"
+description: "Posts one reply in the thread of a message the standup posted."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: channel_id, type: string, required: true, description: "The channel ID a post returned (C...)" }
+    - { id: thread_ts, type: string, required: true, description: "The parent message's message_id, as a post returned it (digits and a dot)" }
+    - { id: message, type: string, required: true, description: "The reply, in Slack mrkdwn" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: reply
+      type: notifications.im
+      params:
+        provider: slack
+        channel: "{{ Inputs.channel_id }}"
+        message: "{{ Inputs.message }}"
+        message_thread_id: "{{ Inputs.thread_ts }}"
+  timeout: "2m"
