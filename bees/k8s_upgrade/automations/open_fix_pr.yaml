@@ -118,4 +118,9 @@ definition:
           $WHY")
             echo "result=created url=$URL"
           fi
+  # What the step shows once it ran: the script's last "result=<word> url=<link>" line.
+  # created and updated changed the repository; unchanged and declined did not.
+  output:
+    result: '{{ Tasks.open_pr.output.data | regex_replace("(?s).*result=([a-z_]+).*", "$1") }}'
+    links: '[{"label": "Pull request", "url": "{{ Tasks.open_pr.output.data | regex_replace("(?s).*url=(https://[^\\s]+).*", "$1") }}"}]'
   timeout: "10m"
