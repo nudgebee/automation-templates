@@ -1,0 +1,21 @@
+# Reads a standup thread: the parent message and every reply, with who wrote each. Read tier.
+summary: Read a standup thread's messages.
+slug: daily_standup__read_thread
+name: "Read a standup thread"
+description: "Returns the parent message and its replies, each with its author's Slack member ID."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: channel_id, type: string, required: true, description: "The channel ID a post returned (C...), not the channel name" }
+    - { id: thread_ts, type: string, required: true, description: "The parent message's message_id" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: read
+      type: notifications.read_thread
+      params:
+        provider: slack
+        channel_id: "{{ Inputs.channel_id }}"
+        thread_ts: "{{ Inputs.thread_ts }}"
+  timeout: "2m"

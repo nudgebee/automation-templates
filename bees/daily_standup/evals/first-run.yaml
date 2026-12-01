@@ -1,0 +1,5 @@
+name: First run, no plan yet - posts the next working day's draft only
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: closed_and_drafted
+  runs: [post]

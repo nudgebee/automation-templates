@@ -1,0 +1,24 @@
+# Posts one Slack message: a new message in the standup channel, or a reply in a standup thread.
+# Change tier (it sends a message outside the run): runs without asking outside production.
+summary: Post a standup message or a reply in a standup thread.
+slug: daily_standup__post
+name: "Post to the standup channel"
+description: "Posts one message to the standup channel, or one reply in a standup thread when thread_ts is set."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: channel, type: string, required: true, description: "The channel setting, or the channel ID a post returned" }
+    - { id: message, type: string, required: true, description: "The message, in Slack mrkdwn" }
+    - { id: thread_ts, type: string, required: false, description: "The parent message's message_id, to reply in its thread; empty for a new message" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: post
+      type: notifications.im
+      params:
+        provider: slack
+        channel: "{{ Inputs.channel }}"
+        message: "{{ Inputs.message }}"
+        message_thread_id: "{{ Inputs.thread_ts | default('') }}"
+  timeout: "2m"

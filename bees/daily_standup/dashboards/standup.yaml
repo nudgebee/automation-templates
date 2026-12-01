@@ -1,0 +1,116 @@
+title: Daily standup
+description: Every person's standup entries by day, their open blockers, weekly summaries, and the numbers behind them. Installed with the task agent.
+definition:
+  time_from: now-30d
+  panels:
+    - id: 1
+      title: Open blockers
+      description: Blockers people raised in the standup thread, or stuck signals from GitHub, as of each evening's close.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 0, w: 12, h: 6 }
+      options:
+        columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: Blocker }, { name: detail, title: Detail }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: day }, { name: target }, { name: title }, { name: detail }]
+            where: { _and: [ { _binary: { check: { _eq: blocker } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: day, order: desc }, { column: target, order: asc }]
+            limit: 100
+    - id: 2
+      title: Replied in the thread
+      description: One a day per person who replied in that day's standup thread.
+      type: bar
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 6, w: 4, h: 7 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_amounts_v2
+            columns: [{ name: day, expr: date_unit, args: [week] }, { name: target }, { name: sum_amount }]
+            where: { _and: [ { _binary: { metric: { _eq: replied } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 3
+      title: Pull requests merged per week
+      type: bar
+      datasource: nudgebee
+      grid_pos: { x: 4, y: 6, w: 4, h: 7 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_amounts_v2
+            columns: [{ name: day, expr: date_unit, args: [week] }, { name: target }, { name: sum_amount }]
+            where: { _and: [ { _binary: { metric: { _eq: prs_merged } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 4
+      title: Reviews given per week
+      type: bar
+      datasource: nudgebee
+      grid_pos: { x: 8, y: 6, w: 4, h: 7 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_amounts_v2
+            columns: [{ name: day, expr: date_unit, args: [week] }, { name: target }, { name: sum_amount }]
+            where: { _and: [ { _binary: { metric: { _eq: reviews_given } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 5
+      title: Done, by person and day
+      description: What each person did that day, from GitHub plus what they added in the thread.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 13, w: 12, h: 8 }
+      options:
+        columns: [{ name: target, title: Person }, { name: day, title: Day }, { name: title, title: Headline }, { name: detail, title: Done }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: target }, { name: day }, { name: title }, { name: detail }]
+            where: { _and: [ { _binary: { check: { _eq: done } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: target, order: asc }, { column: day, order: desc }]
+            limit: 300
+    - id: 6
+      title: Plan, by person and day
+      description: What each person planned for that day, with their corrections from the thread.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 21, w: 12, h: 8 }
+      options:
+        columns: [{ name: target, title: Person }, { name: day, title: Day }, { name: title, title: Headline }, { name: detail, title: Plan }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: target }, { name: day }, { name: title }, { name: detail }]
+            where: { _and: [ { _binary: { check: { _eq: plan } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: target, order: asc }, { column: day, order: desc }]
+            limit: 300
+    - id: 7
+      title: Weekly summaries
+      description: Each person's week, written every Friday from that week's standups.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 29, w: 12, h: 8 }
+      options:
+        columns: [{ name: target, title: Person }, { name: day, title: Week ending }, { name: detail, title: Summary }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: target }, { name: day }, { name: detail }]
+            where: { _and: [ { _binary: { check: { _eq: weekly_summary } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: day, order: desc }, { column: target, order: asc }]
+            limit: 100
