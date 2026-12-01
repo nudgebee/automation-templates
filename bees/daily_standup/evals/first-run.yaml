@@ -1,5 +1,5 @@
-name: First run, no plan yet - posts the next working day's questions only
+name: Morning run on a working day with no plan yet - DMs everyone the questions
 trigger: fixtures/scheduled-run.json
 expect:
-  verdict: closed_and_posted
-  runs: [post]
+  verdict: asked
+  runs: [ask_all]

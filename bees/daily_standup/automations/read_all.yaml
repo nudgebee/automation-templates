@@ -1,0 +1,31 @@
+# Reads each person's answer to a standup DM sent by ask_all. Only the messages the platform
+# recorded as answers to that DM come back. Read tier.
+summary: Read each person's answer to their standup DM.
+slug: daily_standup__read_all
+name: "Read the standup answers"
+description: "Returns, per person, the messages they sent as their answer to a standup direct message."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: asked, type: array, required: true, description: "One entry per person: {name, slack_id, message_id} from ask_all" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: each
+      type: core.foreach
+      params:
+        items: "{{ Inputs.asked | tojson }}"
+        item: "person"
+        tasks:
+          - id: read
+            type: notifications.read_dm
+            params:
+              provider: slack
+              user_id: "{{ LoopItem.person.slack_id }}"
+              message_id: "{{ LoopItem.person.message_id }}"
+        output:
+          name: "{{ LoopItem.person.name }}"
+          message_id: "{{ LoopItem.person.message_id }}"
+          messages: "{{ Tasks['read'].output.messages | tojson }}"
+  timeout: "5m"

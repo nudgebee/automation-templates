@@ -1,20 +1,23 @@
 # Daily Standup
 
-Runs the team's standup in a Slack thread, like an async standup bot.
+Runs the team's standup over Slack direct messages, like an async standup bot.
 
-Every evening at 19:00 IST, on the team's working days, the task agent:
+On each working day:
 
-1. **Closes today.** It reads today's standup thread and posts a `Standup summary` reply: one line per
-   person, who didn't reply, and who is out of office. It keeps each person's update (what they got
-   done, what they're working on, blockers). A blocker stays open until the person says it's resolved.
-   Replies that came in after yesterday's close are added to today's update, marked late.
-2. **Posts the next working day's questions** in a new thread and mentions everyone who isn't out of
-   office: what did you get done, what are you working on, anything blocking you.
+1. **10:00 IST: asks.** Each person who isn't out of office gets the standup questions in a direct
+   message from the Nudgebee app: what did you get done, what are you working on, anything blocking
+   you. They answer in that DM, in one message or more in its thread. Their answer gets a ✅ and a note
+   instead of a Nubi reply; anything else they send the app still goes to Nubi.
+2. **19:00 IST: closes the day.** The task agent reads everyone's answers, posts a `Standup summary` to
+   the standup channel (one line per person, who didn't reply, who is out of office), and keeps each
+   person's update: what they got done, what they're working on, and their blockers. A blocker stays
+   open until the person says it's resolved. Answers sent after 19:00 are added to the next day,
+   marked late.
 3. **On the week's last working day, sums up the week:** 2 to 3 lines per person, and how many days
    each person replied.
 
-**Out of office:** a person replies "ooo until <date>" in a standup thread, or an admin lists planned
-leave in the **Out of office** setting. Out-of-office days are not counted as missed.
+**Out of office:** a person answers "ooo until <date>", or an admin lists planned leave in the **Out
+of office** setting. Out-of-office days are not counted as missed, and the person isn't asked.
 
 **Not replying:** after **Flag after missed days** working days in a row without a reply, the person is
 flagged on the task agent's page and in the summary.
@@ -24,9 +27,10 @@ office), the people not replying, open blockers, every update by person and day,
 
 ## Setup
 - **Team**: `name:slack_member_id` per person, comma-separated.
-- **Standup channel**: the Slack channel. The Nudgebee Slack app must be in it.
+- **Standup channel**: where the summaries go. The Nudgebee Slack app must be in it.
 - **Working days**: for example `mon,tue,wed,thu,fri,sat` for a six-day week.
 
 ## Limits
-- Replies go in the channel thread, not in a direct message to the Slack app.
-- One time zone (IST) and one time (19:00) for the whole team. No reminders yet.
+- One time zone (IST) and fixed times (10:00 and 19:00) for the whole team. No reminders yet.
+- Between 10:00 and 19:00 a person's dashboard row for the day still shows the previous day's update;
+  it is replaced when the day closes.
