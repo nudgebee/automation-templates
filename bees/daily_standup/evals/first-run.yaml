@@ -1,5 +1,5 @@
-name: First run, no plan yet - posts the next working day's draft only
+name: First run, no plan yet - posts the next working day's questions only
 trigger: fixtures/scheduled-run.json
 expect:
-  verdict: closed_and_drafted
+  verdict: closed_and_posted
   runs: [post]

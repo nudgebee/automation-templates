@@ -1,11 +1,11 @@
 title: Daily standup
-description: Every person's standup entries by day, their open blockers, weekly summaries, and the numbers behind them. Installed with the task agent.
+description: Every person's standup updates by day, their open blockers, who replied, and weekly summaries. Installed with the task agent.
 definition:
   time_from: now-30d
   panels:
     - id: 1
       title: Open blockers
-      description: Blockers people raised in the standup thread, or stuck signals from GitHub, as of each evening's close.
+      description: Blockers people raised in the standup thread, as of each evening's close.
       type: table
       datasource: nudgebee
       grid_pos: { x: 0, y: 0, w: 12, h: 6 }
@@ -21,11 +21,11 @@ definition:
             order_by: [{ column: day, order: desc }, { column: target, order: asc }]
             limit: 100
     - id: 2
-      title: Replied in the thread
+      title: Replied, per week
       description: One a day per person who replied in that day's standup thread.
       type: bar
       datasource: nudgebee
-      grid_pos: { x: 0, y: 6, w: 4, h: 7 }
+      grid_pos: { x: 0, y: 6, w: 12, h: 7 }
       targets:
         - ref_id: A
           time_column: day
@@ -35,37 +35,9 @@ definition:
             where: { _and: [ { _binary: { metric: { _eq: replied } } } ] }
             order_by: [{ column: day, order: desc }]
             limit: 500
-    - id: 3
-      title: Pull requests merged per week
-      type: bar
-      datasource: nudgebee
-      grid_pos: { x: 4, y: 6, w: 4, h: 7 }
-      targets:
-        - ref_id: A
-          time_column: day
-          query:
-            table: bee_metric_amounts_v2
-            columns: [{ name: day, expr: date_unit, args: [week] }, { name: target }, { name: sum_amount }]
-            where: { _and: [ { _binary: { metric: { _eq: prs_merged } } } ] }
-            order_by: [{ column: day, order: desc }]
-            limit: 500
-    - id: 4
-      title: Reviews given per week
-      type: bar
-      datasource: nudgebee
-      grid_pos: { x: 8, y: 6, w: 4, h: 7 }
-      targets:
-        - ref_id: A
-          time_column: day
-          query:
-            table: bee_metric_amounts_v2
-            columns: [{ name: day, expr: date_unit, args: [week] }, { name: target }, { name: sum_amount }]
-            where: { _and: [ { _binary: { metric: { _eq: reviews_given } } } ] }
-            order_by: [{ column: day, order: desc }]
-            limit: 500
     - id: 5
       title: Done, by person and day
-      description: What each person did that day, from GitHub plus what they added in the thread.
+      description: What each person said they got done, from their reply in that day's thread.
       type: table
       datasource: nudgebee
       grid_pos: { x: 0, y: 13, w: 12, h: 8 }
@@ -82,7 +54,7 @@ definition:
             limit: 300
     - id: 6
       title: Plan, by person and day
-      description: What each person planned for that day, with their corrections from the thread.
+      description: What each person said they were working on that day.
       type: table
       datasource: nudgebee
       grid_pos: { x: 0, y: 21, w: 12, h: 8 }

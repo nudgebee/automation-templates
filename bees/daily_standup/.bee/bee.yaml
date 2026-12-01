@@ -1,49 +1,27 @@
 schema: bee/v1
 name: daily_standup                      # canonical: snake_case, fixed forever
 display_name: Daily Standup
-version: 0.1.0
-description: Runs the team's daily standup in a Slack thread. Every working evening it drafts each person's update from their GitHub activity (done today, plan for the next day, what looks stuck), reads the corrections and blockers people reply with, and keeps every entry on the task agent's dashboard, with a weekly summary per person on Fridays.
+version: 0.2.0
+description: Runs the team's daily standup in a Slack thread. Every working evening it posts the next day's standup questions, and at the end of that day reads everyone's replies, posts a summary and keeps each person's update and blockers on the task agent's dashboard, with a weekly summary per person on Fridays.
 author: { name: Nudgebee }
 
 install:
   account_types: [k8s]
 
-integrations:
-  - id: github
-    types: [github]
-    access: read
-    required: true
-    why: Reads each person's pull requests, reviews, commits and assigned issues to draft their update.
-
 settings:
   roster:
     type: string
     title: Team
-    description: "Comma-separated entries github_login:slack_member_id, one per person in the standup. The Slack member ID looks like U012AB3CD. Example: alice:U012AB3CD,bob:U034EF5GH"
+    description: "Comma-separated entries name:slack_member_id, one per person in the standup. The Slack member ID looks like U012AB3CD. Example: alice:U012AB3CD,bob:U034EF5GH"
     required: true
   channel:
     type: string
     title: Standup channel
     description: The Slack channel the standup thread goes to, by name (standup) or ID (C012AB3CD). The Nudgebee Slack app must be in it.
     required: true
-  repos:
-    type: string
-    title: Repositories or organizations
-    description: "Comma-separated owners (acme) or repositories (acme/api) whose activity counts. Example: acme,partner/shared-lib"
-    required: true
-  stale_pr_days:
-    type: number
-    title: Pull request waiting
-    description: An open pull request with no review for this many days is a stuck signal.
-    default: 2
-  stale_issue_days:
-    type: number
-    title: Issue idle
-    description: An open assigned issue with no update for this many days is a stuck signal.
-    default: 3
 
 output:                                  # summary, evidence and runs are built in
-  verdict: { enum: [closed_and_drafted, partial, none] }
+  verdict: { enum: [closed_and_posted, partial, none] }
   checked:
     type: array
     items:
@@ -70,10 +48,10 @@ output:                                  # summary, evidence and runs are built 
       type: object
       properties:
         target: { type: string }
-        metric: { type: string, enum: [replied, prs_merged, reviews_given, commits, blockers_open, oldest_blocker_days] }
+        metric: { type: string, enum: [replied, blockers_open, oldest_blocker_days] }
         value: { type: number }
       required: [target, metric, value]
-  # The standup threads, kept by the platform between scheduled runs.
+  # The standup threads and open blockers, kept by the platform between scheduled runs.
   plan:
     type: object
 
@@ -82,24 +60,21 @@ memory:
   plan_field: plan
   plan_from: schedule
 
-# One row a day per (person, check). Every person's four checks are in `checked` on every run, so
-# a check with nothing to say that day is ok, and a gap means the run failed. Metrics are per
-# person and dated by the run, which closes that same day's entry.
+# One row a day per (person, check). Every person's four checks are in `checked` on every run that
+# closes a day, so a check with nothing to say that day is ok, and a gap means the run failed.
+# Metrics are per person and dated by the run, which closes that same day's standup.
 findings:
   checked_field: checked
   findings_field: findings
-  units: [replies, prs, reviews, commits, blockers, days]
+  units: [replies, blockers, days]
   metrics_field: metrics
   metrics:
     replied: { kind: events, unit: replies }
-    prs_merged: { kind: events, unit: prs }
-    reviews_given: { kind: events, unit: reviews }
-    commits: { kind: events, unit: commits }
     blockers_open: { kind: gauge, unit: blockers }
     oldest_blocker_days: { kind: gauge, unit: days }
 
 budget:
   # Uncached input + output per run; input read from the prompt cache does not count.
-  max_tokens_per_run: 300000
+  max_tokens_per_run: 100000
   max_runs_per_day: 3                    # the evening run plus runs by hand
-  timeout: 15m
+  timeout: 5m
