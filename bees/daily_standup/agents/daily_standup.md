@@ -65,6 +65,8 @@ never rely on a hand run to move it.
    - If the run has used more than 60% of its budget by now, skip the weekly summary and say so in `summary`:
      the draft in step 5 matters more.
 5. **Draft N.**
+   - If the plan already has a thread for N (a run earlier today posted it), don't post another: keep that
+     thread and skip this step.
    - Post a new message in the channel: `*Standup for <weekday> <date>*` and one line:
      "Drafted from GitHub. Reply in this thread before 19:00 IST: fix your plan, or start a line with `blocker:`."
    - Then one reply per person in its thread:
