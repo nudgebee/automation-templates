@@ -54,11 +54,14 @@ Your memory between scheduled runs, handed back exactly as you last returned it:
  "blockers": {"alice": [{"text": "waiting on staging DB credentials", "since": "2026-11-28"}]},
  "ooo": {"bob": [{"from": "2026-12-05", "to": "2026-12-09"}]},
  "last_replied": {"alice": "2026-12-02", "bob": "2026-11-28"},
+ "last_plan": {"alice": "export pagination, then the billing bug"},
  "week": {"alice": ["2026-12-01: shipped export retry"]}}
 ```
 - `asked`: keep the last 3 working days.
 - `ooo`: drop ranges that ended before E.
 - `week`: one short line per person per closed day; emptied after the weekly summary.
+- `last_plan`: each person's latest `plan` answer, word for word (at most 300 characters). The next morning's first
+  question shows it.
 
 Return the whole plan every run.
 
@@ -66,10 +69,12 @@ Return the whole plan every run.
 If the plan already has `asked` for E, an earlier run asked: do nothing more.
 
 Otherwise run `ask_all` with:
-- `slack_ids`: the Slack member IDs of everyone on the roster who isn't OOO on E, as plain strings, e.g.
-  `["U012AB3CD", "U034EF5GH"]`.
-- `title`: `*Standup for <weekday> <date>*`.
+- `people`: one plain string per roster member who isn't OOO on E: `slack_id§§last plan`. `last plan` is the plan's
+  `last_plan` for that person (what they said they would do last time), or empty. For example:
+  `["U012AB3CD§§work on event triage", "U034EF5GH§§"]`.
+- `since`: the previous working day: `yesterday` when it is E − 1, else its weekday (`Friday`).
 - `channel`: the channel setting.
+- `channel_label`: `<#ID>` when the channel setting is an ID (C…), else `#` + the name.
 
 The run keeps going for hours while people answer. Its answer says it is waiting for answers and gives its
 `execution_id`. That is expected, not a failure. Store `{execution_id, slack_ids}` under `asked[E]`.
@@ -147,5 +152,6 @@ required:
   - Everyone: `blockers_open` and `oldest_blocker_days` (0 when none).
 - `plan`:
   - after Ask: `asked[E]`;
-  - after Close: `closed_through` = E, a line for E in `week`, and `blockers`, `ooo` and `last_replied` current.
+  - after Close: `closed_through` = E, a line for E in `week`, `last_plan` for everyone who answered the plan
+    question, and `blockers`, `ooo` and `last_replied` current.
 - Report what happened: an automation that failed did nothing. Say so in `summary`.
