@@ -6,7 +6,7 @@ summary: Ask each person the standup questions one at a time and post their upda
 slug: daily_standup__ask_all
 name: "Ask the standup questions"
 description: "DMs each person the three standup questions one by one, waiting for each answer, and posts their update to the channel when they finish."
-version: 1.0.1
+version: 1.0.2
 definition:
   version: "v1"
   inputs:
@@ -24,14 +24,14 @@ definition:
         item: "person"
         concurrency: 50
         tasks:
-          # Done since the last update. The first question waits longest: the day's window.
+          # Done since the last update. The first question waits until the deadline (12:00 IST).
           - id: q1
             type: notifications.ask
             params:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('§§.*$', '') }}"
               question: "Hi <@{{ LoopItem.person | regex_replace('§§.*$', '') }}>! :wave: It's time for *Daily Standup* in {{ Inputs.channel_label }}. Please share what you've been working on.\n\n*What have you done since {{ Inputs.since }}?*{% set prev = LoopItem.person | regex_replace('^[^§]*§§', '') %}{% if prev %}\nIn your previous report, you mentioned:\n>{{ prev | replace('\n', '\n>') }}{% endif %}\n\n_Out of office? Answer \"ooo until <date>\"._"
-              timeout: "7h30m"
+              timeout: "2h"
           # Today's plan, unless they didn't answer or are out of office.
           - id: q2
             type: notifications.ask
@@ -41,7 +41,7 @@ definition:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('§§.*$', '') }}"
               question: "*What will you do today?*"
-              timeout: "30m"
+              timeout: "15m"
           # Blockers. Asked even when the plan question went unanswered.
           - id: q3
             type: notifications.ask
@@ -50,7 +50,7 @@ definition:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('§§.*$', '') }}"
               question: "*Anything blocking your progress?*"
-              timeout: "30m"
+              timeout: "15m"
           - id: update
             type: notifications.im
             depends_on: [q3]

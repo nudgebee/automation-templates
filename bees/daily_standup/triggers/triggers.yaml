@@ -1,13 +1,14 @@
-# Two runs a day. In the evening (19:00 IST) the task agent reads the answers, posts the summary and
-# keeps each person's update; in the morning (10:00 IST) it DMs each person the standup questions.
+# Two runs a day. At 10:00 IST the task agent DMs each person the standup questions (answers are due
+# by 12:00); at 12:45 IST, after the last question has closed, it reads the answers, posts the summary
+# and keeps each person's update.
 # On a day that isn't in working_days both stop at once. A person can also start it by hand.
 # `daily` stays first: trigger workflows are named by position, and it was the only trigger before 0.4.
 triggers:
   - type: schedule
     name: daily
     params:
-      cron: "30 13 * * *"
-      evidence: "Evening run: read the answers and close the day."
+      cron: "15 7 * * *"
+      evidence: "Close run: read the answers and close the day."
     dedupe: "daily"
     window: 1h
   - type: schedule

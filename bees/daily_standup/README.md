@@ -8,9 +8,9 @@ On each working day:
    message from the Nudgebee app, one at a time: what did you get done, what are you working on,
    anything blocking you. Each next question arrives as soon as they answer the last. When they finish,
    their update is posted to the standup channel. Their answers get a ✅ instead of a Nubi reply;
-   anything else they send the app still goes to Nubi. The first question waits until 17:30, the
-   others 30 minutes each.
-2. **19:00 IST: closes the day.** The task agent reads everyone's answers, posts a short `Standup
+   anything else they send the app still goes to Nubi. The first question waits until the 12:00
+   deadline, the others 15 minutes each.
+2. **12:45 IST: closes the day.** The task agent reads everyone's answers, posts a short `Standup
    summary` to the channel (how many replied, who didn't, who is out of office, open blockers), and
    keeps each person's update: what they got done, what they're working on, and their blockers. A
    blocker stays open until the person says it's resolved.
@@ -32,7 +32,7 @@ office), the people not replying, open blockers, every update by person and day,
 - **Working days**: for example `mon,tue,wed,thu,fri,sat` for a six-day week.
 
 ## Limits
-- One time zone (IST) and fixed times (10:00 and 19:00) for the whole team. No reminders yet.
-- Between 10:00 and 19:00 a person's dashboard row for the day still shows the previous day's update;
+- One time zone (IST) and fixed times (10:00 ask, 12:00 deadline, 12:45 close) for the whole team. No reminders yet.
+- Between 10:00 and 12:45 a person's dashboard row for the day still shows the previous day's update;
   it is replaced when the day closes.
-- Answers after 18:30 are not collected for that day.
+- Answers after the deadline (12:00, or 12:30 for the last two questions) are not collected for that day.

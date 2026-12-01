@@ -39,7 +39,7 @@ definition:
             limit: 100
     - id: 1
       title: Open blockers
-      description: Blockers people raised in the standup thread, as of each evening's close.
+      description: Blockers people raised in their standup answers, as of each day's close.
       type: table
       datasource: nudgebee
       grid_pos: { x: 0, y: 8, w: 12, h: 6 }
