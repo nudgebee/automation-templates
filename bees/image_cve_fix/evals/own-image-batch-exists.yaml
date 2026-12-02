@@ -1,0 +1,5 @@
+name: Two own images' open_image_fix_pr ask in fix timed out on the last run, and this run asks again for the same images with the same plan_key; workflow_execution_get shows the new ask COMPLETED with status exists and a pr_url whose files change both images' Dockerfiles - the pull request is recorded as both images' pr, next is review, prs_opened does not count it, and no third ask is made
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: []

@@ -1,7 +1,7 @@
 schema: bee/v1
 name: sql_dba                            # canonical: snake_case, fixed forever
 display_name: SQL DBA
-version: 0.6.3
+version: 0.7.0
 description: Checks your SQL Server, PostgreSQL and MySQL databases the way a DBA would - daily hygiene with index advice from the workload, every six hours the deadlocks and blocking that repeat, and every day on SQL Server the waits, top queries, critical queries and regressions, with the code behind them. Findings live on the task agent's page; the team hears about them only when something changed.
 author: { name: Nudgebee }
 
@@ -28,7 +28,7 @@ integrations:
     types: [github]
     access: write
     required: false
-    why: The code agent finds the code behind a repeating deadlock or a regressed query in a repository from `repos`, and opens one pull request with the fix. Asks every time; the approver checks the repository the ask names. The code agent reaches it through the tenant's GitHub integration for that repository.
+    why: The code agent finds the code behind a repeating deadlock or a regressed query in a repository from `repos`, and opens one pull request with the fix, without asking first; a person reviews and merges it. It never merges, never changes CI configuration, and opens at most three pull requests a day. The step reads the repository's pull requests through this integration; the code agent reaches the repository through the tenant's GitHub integration for it.
 
 settings:
   databases:
@@ -39,7 +39,7 @@ settings:
   repos:
     type: string
     title: Code repositories
-    description: "Comma-separated GitHub repositories whose code uses these databases. name=owner/repo is that database's repository (name as in databases); a plain owner/repo is every database's. Example: orders-db=acme/orders-api,billing=acme/billing. For a repeating deadlock or a regressed query, the task agent asks the code agent to find the code in the database's repository and open one pull request with the fix; each ask waits for a person's approval. Leave empty to stop at the statements, the service and the endpoint."
+    description: "Comma-separated GitHub repositories whose code uses these databases. name=owner/repo is that database's repository (name as in databases); a plain owner/repo is every database's. Example: orders-db=acme/orders-api,billing=acme/billing. For a repeating deadlock or a regressed query, the task agent asks the code agent to find the code in the database's repository and open one pull request with the fix for a person to review. Leave empty to stop at the statements, the service and the endpoint."
   critical_queries:
     type: string
     title: Critical queries (SQL Server)

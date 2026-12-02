@@ -1,7 +1,7 @@
 schema: bee/v1
 name: image_cve_fix                     # canonical: snake_case, fixed forever
 display_name: Image CVE Fix
-version: 1.6.3
+version: 1.7.0
 description: Brings down fixable Critical and High CVEs on the images running in the namespaces you choose. For each image it finds the cheapest fix that works, scans a newer version before asking to upgrade, opens the pull request, and proves the result on the running image.
 author: { name: Nudgebee }
 
@@ -14,7 +14,7 @@ integrations:
     types: [github]
     access: write
     required: true
-    why: Opens the pull request for a fix. Asks every time. For an image you build (the own_repos setting), the code agent opens it through your GitHub integration.
+    why: Opens the pull request for a fix through the code agent, without asking first; a person reviews and merges it. It never merges, never changes CI configuration, and opens at most three pull requests a day per automation.
 
 settings:
   namespaces:
