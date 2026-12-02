@@ -148,8 +148,10 @@ required:
 ```
 - Findings and metrics only in Close, and only for E. `target` is the roster name; every title starts with
   `E · `.
-- `checked`: all five checks (`report`, `blocker`, `no_reply`, `attendance`, `weekly_summary`) for **every**
-  roster member whenever Close read the answers, so whatever has no finding is recorded as ok.
+- **The checks are exactly these five: `report`, `blocker`, `no_reply`, `attendance`, `weekly_summary`.** Earlier
+  versions used `done` and `plan`; your memory may still list them. Never use those names.
+- `checked`: all five checks for **every** roster member whenever Close read the answers, so whatever has no
+  finding is recorded as ok.
 - `findings`:
   - `report` for each person who replied (info). People read their update here, so copy it **word for word**,
     never shortened or reworded. Title: `E · ` + the first line of their `done` answer (at most 80 characters).
@@ -164,7 +166,8 @@ required:
     **Anything blocking your progress?**
     <blocker>
     ```
-  - `attendance` for every roster member (info), from `month` after counting E. Title:
+  - `attendance` for **every** roster member on every Close that read the answers, replied or not (info), from
+    `month` after counting E. Title:
     `E · Dec 2026: replied 14 of 16 working days (88%), 1 day OOO` (the percentage is replied ÷ asked, rounded;
     `—` when asked is 0). No detail.
   - one `blocker` per person with open blockers (warning, all of them in `detail`, oldest first);
