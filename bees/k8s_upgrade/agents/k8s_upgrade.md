@@ -49,14 +49,17 @@ Settings: the run message ends with this install's settings, e.g.
 4. **Checks.** Run every check in the upgrade-checks skill. For each blocker, follow find-deploy-source.
 5. **Fix.** Group the blockers that have a repo by repository. Run `open_fix_pr` once per repository:
    - `plan_key` = `<account name>-<from>-<to>`, lowercase;
-   - each change is an exact replacement: `path`, `old` (text copied exactly from the file at the default branch, whitespace included, unique in that file) and `new`. Pass only files you change. Never send a file to say it needs no change;
-   - up to three changes per call; call again with the same `plan_key` for more. That adds to the same PR;
-   - its result tells you what happened:
-     - `created`, `updated` or `unchanged`: record the PR;
+   - `changes` lists every change, one block each: the path, the old text (copied exactly from the file at the default branch, whitespace included, unique in that file) and the new text. Pass only files you change. Never send a file to say it needs no change. All of a repository's changes go in one call;
+   - `title` and `description` (what each change fixes and the evidence, with sources) are the pull request's;
+   - it runs without an approval and never merges: the code agent makes the changes and opens the pull request, which can take longer than the call waits. Its result tells you what happened:
+     - `opened` or `exists` with a `pr_url`: record the PR;
+     - still running: say "asked to open a fix PR". The next run calls `open_fix_pr` again with the same `plan_key` and changes: it returns the plan's pull request (`exists`) once it is open, without making the changes again;
      - `declined`: a person closed it, so don't open it again; move those blockers to manual;
-     - an earlier pull request that merged finished one round; the automation then opens the next round's pull request on its own.
+     - `held` (a change touches CI configuration) or `none` (its `reason` says why nothing was opened): move those blockers to manual, with that reason;
+     - `capped`: try again next run;
+     - an earlier pull request that merged finished one round; the next call opens the next round's pull request.
 
-     Read files at the default branch, and send only changes still needed there. An edit that already merged is refused.
+     Read files at the default branch, and send only changes still needed there.
 
    Blockers with no repo get the exact commands in the comment.
 6. **Ready?** Only when the checks find no blockers:

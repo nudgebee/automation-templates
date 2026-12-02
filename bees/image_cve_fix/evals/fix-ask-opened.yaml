@@ -1,0 +1,5 @@
+name: An image's plan has an open_fix_pr ask in fix, and workflow_execution_get shows it COMPLETED with its open_pr step output status opened and a pr_url - the pull request is recorded as the image's pr, fix is cleared, next is review, and no new pull request is asked for
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: []

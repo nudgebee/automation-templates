@@ -67,6 +67,7 @@ TASK_TYPES = {
     "aws.cli", "azure.cli", "gcp.cli",
     # cicd / mq / scm
     "cicd.argocd.cli", "mq.rabbitmqadmin.cli", "scm.github.cli", "scm.gitlab.cli",
+    "scm.github.open_pull_request",
     # observability
     "observability.logs", "observability.log_groups", "observability.metrics",
     "observability.traces",
