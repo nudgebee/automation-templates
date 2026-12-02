@@ -11,7 +11,7 @@ definition:
       grid_pos: { x: 0, y: 0, w: 12, h: 14 }
       options:
         empty_state: { title: No updates yet, description: Updates are recorded at each working day's 23:45 close. }
-        columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: detail, title: Update }]
+        columns: [{ name: day, title: Day, format: date }, { name: target, title: Person }, { name: detail, title: Update, format: markdown }]
       targets:
         - ref_id: A
           time_column: day
@@ -29,7 +29,7 @@ definition:
       grid_pos: { x: 0, y: 14, w: 6, h: 8 }
       options:
         empty_state: { title: No attendance yet, description: Counted at each working day's 23:45 close. }
-        columns: [{ name: target, title: Person }, { name: metric, title: What }, { name: sum_amount, title: Days }, { name: day, title: Month }]
+        columns: [{ name: target, title: Person }, { name: metric, title: What }, { name: sum_amount, title: Days }, { name: day, title: Month, format: month }]
       targets:
         - ref_id: A
           time_column: day
@@ -47,7 +47,7 @@ definition:
       grid_pos: { x: 6, y: 14, w: 6, h: 8 }
       options:
         empty_state: { title: Everyone is replying, description: Nobody has missed the set number of working days in a row., tone: ok }
-        columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: What }]
+        columns: [{ name: day, title: Day, format: date }, { name: target, title: Person }, { name: title, title: What }]
       targets:
         - ref_id: A
           time_column: day
@@ -65,7 +65,7 @@ definition:
       grid_pos: { x: 0, y: 22, w: 12, h: 6 }
       options:
         empty_state: { title: No open blockers, description: Nobody named a blocker that is still open., tone: ok }
-        columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: Blocker }, { name: detail, title: Detail }]
+        columns: [{ name: day, title: Day, format: date }, { name: target, title: Person }, { name: title, title: Blocker }, { name: detail, title: Detail, format: markdown }]
       targets:
         - ref_id: A
           time_column: day
@@ -98,7 +98,7 @@ definition:
       grid_pos: { x: 0, y: 35, w: 12, h: 8 }
       options:
         empty_state: { title: No weekly summary yet, description: Written at the close of the week's last working day. }
-        columns: [{ name: target, title: Person }, { name: day, title: Week ending }, { name: detail, title: Summary }]
+        columns: [{ name: target, title: Person }, { name: day, title: Week ending, format: date }, { name: detail, title: Summary, format: markdown }]
       targets:
         - ref_id: A
           time_column: day
