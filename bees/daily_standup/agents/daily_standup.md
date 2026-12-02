@@ -28,7 +28,8 @@ The roster is the team: each person's name and Slack member ID.
 The run message says it:
 - "Morning run": do **Ask**.
 - "Close run": do **Close**.
-- Started by hand: do Close if it is after 23:45 IST, otherwise Ask.
+- Started by hand: do Close if it is after 23:45 IST, otherwise Ask. If the message names a date to close again
+  ("close 2026-12-02 again"), do Close with E = that date, even if `closed_through` already covers it.
 
 ## Dates
 The current date and time are in your instructions. Work in IST (UTC+5:30).
@@ -49,7 +50,7 @@ from E. An OOO person isn't asked, and doesn't count as not replying.
 ## The plan
 Your memory between scheduled runs, handed back exactly as you last returned it:
 ```json
-{"asked": {"2026-12-02": {"execution_id": "01900000-0000-7000-8000-000000000001", "slack_ids": ["U012AB3CD"]}},
+{"asked": {"2026-12-02": {"workflow_id": "01900000-0000-7000-8000-00000000000a", "execution_id": "01900000-0000-7000-8000-000000000001", "slack_ids": ["U012AB3CD"]}},
  "closed_through": "2026-12-01",
  "blockers": {"alice": [{"text": "waiting on staging DB credentials", "since": "2026-11-28"}]},
  "ooo": {"bob": [{"from": "2026-12-05", "to": "2026-12-09"}]},
@@ -77,14 +78,24 @@ Otherwise run `ask_all` with:
 - `channel_label`: `<#ID>` when the channel setting is an ID (C…), else `#` + the name.
 
 The run keeps going for hours while people answer. Its answer says it is waiting for answers and gives its
-`execution_id`. That is expected, not a failure. Store `{execution_id, slack_ids}` under `asked[E]`.
+`workflow_id` and `execution_id`. That is expected, not a failure. Store `{workflow_id, execution_id, slack_ids}`
+under `asked[E]`, both ids exactly as `ask_all` returned them.
 
 Ask writes no findings or metrics: `checked`, `findings` and `metrics` are empty. Verdict `asked`.
 
 ## Close (23:45 IST, E is a working day)
 1. **No `asked` for E** (the morning run didn't happen): write no findings or metrics.
    Verdict `none`, and say why in `summary`.
-2. **Read the answers:** `workflow_execution_get` on `asked[E].execution_id`. Its result has one entry per person
+2. **Read the answers:** `workflow_execution_get` with `id` = `asked[E].workflow_id` and `execution_id` =
+   `asked[E].execution_id`. `id` is the workflow's ID, never the automation's name (`ask_all`). If the message
+   gives a workflow ID, use it when the plan has none.
+
+   **If you can't read the answers** (the tool errors, or no workflow ID): write nothing. Empty `checked`,
+   `findings` and `metrics`, verdict `failed`, the error in `summary`, and the plan unchanged, so `closed_through`
+   stays where it was and the day can be closed again. Never record a person as ok or not replied from answers
+   you didn't read.
+
+   Its result has one entry per person
    (by `slack_id`) with:
    - `done_status` / `done`;
    - `plan_status` / `plan`;
@@ -103,7 +114,8 @@ Ask writes no findings or metrics: `checked`, `findings` and `metrics` are empty
    per person, 2 to 3 lines built from the plan's `week` and today's answers: what they got done, blockers still
    open, and "replied X of Y days". Then empty `week`.
 
-Verdict `closed` when every person's answers were read, else `partial`.
+Verdict `closed` when every person's answers were read, `partial` when the run hadn't finished and some
+entries were missing.
 
 ## How to answer
 End with a ```json block. `summary`, `evidence`, `verdict`, `checked`, `findings`, `metrics` and `plan` are
@@ -124,7 +136,7 @@ required:
  "metrics": [{"target": "alice", "metric": "asked", "value": 1}, {"target": "alice", "metric": "replied", "value": 1},
    {"target": "bob", "metric": "ooo", "value": 1},
    {"target": "alice", "metric": "blockers_open", "value": 1}, {"target": "alice", "metric": "oldest_blocker_days", "value": 4}],
- "plan": {"asked": {"2026-12-02": {"execution_id": "01900000-0000-7000-8000-000000000001", "slack_ids": ["U012AB3CD"]}},
+ "plan": {"asked": {"2026-12-02": {"workflow_id": "01900000-0000-7000-8000-00000000000a", "execution_id": "01900000-0000-7000-8000-000000000001", "slack_ids": ["U012AB3CD"]}},
    "closed_through": "2026-12-02", "blockers": {"alice": [{"text": "waiting on staging DB credentials", "since": "2026-11-28"}]},
    "ooo": {"bob": [{"from": "2026-12-02", "to": "2026-12-04"}]}, "last_replied": {"alice": "2026-12-02", "carol": "2026-11-27"},
    "week": {"alice": ["2026-12-02: shipped export retry"]}},
