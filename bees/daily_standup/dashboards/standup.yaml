@@ -23,21 +23,21 @@ definition:
             limit: 300
     - id: 8
       title: Attendance
-      description: Per person, over the dashboard's time range - working days asked (out-of-office days excluded), days replied, and days out of office.
+      description: Per person and month - working days asked (out-of-office days excluded), days replied, and days out of office.
       type: table
       datasource: nudgebee
       grid_pos: { x: 0, y: 14, w: 6, h: 8 }
       options:
         empty_state: { title: No attendance yet, description: Counted at each working day's 23:45 close. }
-        columns: [{ name: target, title: Person }, { name: metric, title: What }, { name: sum_amount, title: Days }]
+        columns: [{ name: target, title: Person }, { name: metric, title: What }, { name: sum_amount, title: Days }, { name: day, title: Month }]
       targets:
         - ref_id: A
           time_column: day
           query:
             table: bee_metric_amounts_v2
-            columns: [{ name: target }, { name: metric }, { name: sum_amount }]
+            columns: [{ name: day, expr: date_unit, args: [month] }, { name: target }, { name: metric }, { name: sum_amount }]
             where: { _and: [ { _binary: { metric: { _in: [asked, replied, ooo] } } } ] }
-            order_by: [{ column: target, order: asc }, { column: metric, order: asc }]
+            order_by: [{ column: day, order: desc }, { column: target, order: asc }, { column: metric, order: asc }]
             limit: 300
     - id: 9
       title: Not replying
