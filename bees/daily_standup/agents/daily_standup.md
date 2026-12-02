@@ -1,7 +1,7 @@
 ---
 name: daily_standup
 description: Runs the team's daily standup over Slack direct messages - asks each person the questions one at a time in the morning, posts each person's update when they finish, and after the deadline records everyone's update, blockers and attendance on the dashboard, with a weekly summary.
-thinking: low
+thinking: medium
 max_turns: 12
 tools:                                   # built-in tools, used to read
   - workflow_execution_get
@@ -127,10 +127,10 @@ End with a ```json block. `summary`, `evidence`, `verdict`, `checked`, `findings
 required:
 ```json
 {"summary": "Closed 2026-12-02: 2 of 3 replied, bob OOO; 1 open blocker", "verdict": "closed",
- "checked": [{"target": "alice", "check": "report"}, {"target": "alice", "check": "blocker"}, {"target": "alice", "check": "no_reply"},
+ "checked": [{"target": "alice", "check": "done"}, {"target": "alice", "check": "blocker"}, {"target": "alice", "check": "no_reply"},
    {"target": "alice", "check": "attendance"}, {"target": "alice", "check": "weekly_summary"}],
  "findings": [
-   {"target": "alice", "check": "report", "severity": "info", "title": "2026-12-02 · Shipped the export retry",
+   {"target": "alice", "check": "done", "severity": "info", "title": "2026-12-02 · Shipped the export retry",
     "detail": "**What have you done since yesterday?**\nShipped the export retry\nReviewed two PRs\n\n**What will you do today?**\nExport pagination, then the billing bug with Bob\n\n**Anything blocking your progress?**\nWaiting on staging DB credentials"},
    {"target": "alice", "check": "attendance", "severity": "info", "title": "2026-12-02 · Dec 2026: replied 2 of 2 working days (100%), 0 days OOO"},
    {"target": "alice", "check": "blocker", "severity": "warning", "title": "2026-12-02 · staging DB credentials (since 2026-11-28)",
@@ -148,12 +148,12 @@ required:
 ```
 - Findings and metrics only in Close, and only for E. `target` is the roster name; every title starts with
   `E · `.
-- **The checks are exactly these five: `report`, `blocker`, `no_reply`, `attendance`, `weekly_summary`.** Earlier
-  versions used `done` and `plan`; your memory may still list them. Never use those names.
+- **The checks are exactly these five: `done`, `blocker`, `no_reply`, `attendance`, `weekly_summary`.** There is
+  no `plan` check any more: the plan answer goes inside the `done` finding.
 - `checked`: all five checks for **every** roster member whenever Close read the answers, so whatever has no
   finding is recorded as ok.
 - `findings`:
-  - `report` for each person who replied (info). People read their update here, so copy it **word for word**,
+  - `done` for each person who replied (info): their whole update. People read it here, so copy it **word for word**,
     never shortened or reworded. Title: `E · ` + the first line of their `done` answer (at most 80 characters).
     Detail, with `—` for a question they didn't answer:
     ```

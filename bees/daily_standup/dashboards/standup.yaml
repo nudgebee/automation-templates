@@ -17,7 +17,7 @@ definition:
           query:
             table: bee_findings_v2
             columns: [{ name: day }, { name: target }, { name: detail }]
-            where: { _and: [ { _binary: { check: { _eq: report } } }, { _binary: { result: { _eq: finding } } } ] }
+            where: { _and: [ { _binary: { check: { _eq: done } } }, { _binary: { result: { _eq: finding } } } ] }
             order_by: [{ column: day, order: desc }, { column: target, order: asc }]
             limit: 300
     - id: 8
