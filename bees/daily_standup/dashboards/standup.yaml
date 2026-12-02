@@ -1,31 +1,48 @@
 title: Daily standup
-description: Each person's attendance (days asked, replied and out of office), their standup updates by day, open blockers, and weekly summaries. Installed with the task agent.
+description: Each person's standup updates word for word, attendance this month, open blockers, and weekly summaries. Installed with the task agent.
 definition:
   time_from: now-30d
   panels:
-    - id: 8
-      title: Attendance per month
-      description: Per person and month - working days asked (out-of-office days excluded), days replied, and days out of office.
+    - id: 5
+      title: Standup updates
+      description: Each person's update, word for word - what they did, what they will do, and blockers. Latest first.
       type: table
       datasource: nudgebee
-      grid_pos: { x: 0, y: 0, w: 6, h: 8 }
+      grid_pos: { x: 0, y: 0, w: 12, h: 14 }
       options:
-        columns: [{ name: target, title: Person }, { name: metric, title: What }, { name: sum_amount, title: Days }, { name: day, title: Month }]
+        columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: detail, title: Update }]
       targets:
         - ref_id: A
           time_column: day
           query:
-            table: bee_metric_amounts_v2
-            columns: [{ name: day, expr: date_unit, args: [month] }, { name: target }, { name: metric }, { name: sum_amount }]
-            where: { _and: [ { _binary: { metric: { _in: [asked, replied, ooo] } } } ] }
-            order_by: [{ column: day, order: desc }, { column: target, order: asc }, { column: metric, order: asc }]
+            table: bee_findings_v2
+            columns: [{ name: day }, { name: target }, { name: detail }]
+            where: { _and: [ { _binary: { check: { _eq: report } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: day, order: desc }, { column: target, order: asc }]
             limit: 300
+    - id: 8
+      title: Attendance this month
+      description: Per person - working days replied out of days asked this month (out-of-office days excluded), as of each close. Latest first.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 14, w: 6, h: 8 }
+      options:
+        columns: [{ name: target, title: Person }, { name: title, title: Attendance }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: day }, { name: target }, { name: title }]
+            where: { _and: [ { _binary: { check: { _eq: attendance } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: day, order: desc }, { column: target, order: asc }]
+            limit: 100
     - id: 9
       title: Not replying
       description: People who haven't replied for the set number of working days in a row.
       type: table
       datasource: nudgebee
-      grid_pos: { x: 6, y: 0, w: 6, h: 8 }
+      grid_pos: { x: 6, y: 14, w: 6, h: 8 }
       options:
         columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: What }]
       targets:
@@ -42,7 +59,7 @@ definition:
       description: Blockers people raised in their standup answers, as of each day's close.
       type: table
       datasource: nudgebee
-      grid_pos: { x: 0, y: 8, w: 12, h: 6 }
+      grid_pos: { x: 0, y: 22, w: 12, h: 6 }
       options:
         columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: Blocker }, { name: detail, title: Detail }]
       targets:
@@ -59,7 +76,7 @@ definition:
       description: One a day per person who replied in that day's standup thread.
       type: bar
       datasource: nudgebee
-      grid_pos: { x: 0, y: 14, w: 12, h: 7 }
+      grid_pos: { x: 0, y: 28, w: 12, h: 7 }
       targets:
         - ref_id: A
           time_column: day
@@ -69,46 +86,12 @@ definition:
             where: { _and: [ { _binary: { metric: { _eq: replied } } } ] }
             order_by: [{ column: day, order: desc }]
             limit: 500
-    - id: 5
-      title: Done, by person and day
-      description: What each person said they got done, from their reply in that day's thread.
-      type: table
-      datasource: nudgebee
-      grid_pos: { x: 0, y: 21, w: 12, h: 8 }
-      options:
-        columns: [{ name: target, title: Person }, { name: day, title: Day }, { name: title, title: Headline }, { name: detail, title: Done }]
-      targets:
-        - ref_id: A
-          time_column: day
-          query:
-            table: bee_findings_v2
-            columns: [{ name: target }, { name: day }, { name: title }, { name: detail }]
-            where: { _and: [ { _binary: { check: { _eq: done } } }, { _binary: { result: { _eq: finding } } } ] }
-            order_by: [{ column: target, order: asc }, { column: day, order: desc }]
-            limit: 300
-    - id: 6
-      title: Plan, by person and day
-      description: What each person said they were working on that day.
-      type: table
-      datasource: nudgebee
-      grid_pos: { x: 0, y: 29, w: 12, h: 8 }
-      options:
-        columns: [{ name: target, title: Person }, { name: day, title: Day }, { name: title, title: Headline }, { name: detail, title: Plan }]
-      targets:
-        - ref_id: A
-          time_column: day
-          query:
-            table: bee_findings_v2
-            columns: [{ name: target }, { name: day }, { name: title }, { name: detail }]
-            where: { _and: [ { _binary: { check: { _eq: plan } } }, { _binary: { result: { _eq: finding } } } ] }
-            order_by: [{ column: target, order: asc }, { column: day, order: desc }]
-            limit: 300
     - id: 7
       title: Weekly summaries
       description: Each person's week, written on the last working day of the week from that week's standups.
       type: table
       datasource: nudgebee
-      grid_pos: { x: 0, y: 37, w: 12, h: 8 }
+      grid_pos: { x: 0, y: 35, w: 12, h: 8 }
       options:
         columns: [{ name: target, title: Person }, { name: day, title: Week ending }, { name: detail, title: Summary }]
       targets:

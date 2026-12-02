@@ -6,7 +6,7 @@ summary: Ask each person the standup questions one at a time and post their upda
 slug: daily_standup__ask_all
 name: "Ask the standup questions"
 description: "DMs each person the three standup questions one by one, waiting for each answer, and posts their update to the channel when they finish."
-version: 1.0.3
+version: 1.0.4
 definition:
   version: "v1"
   inputs:
@@ -57,7 +57,10 @@ definition:
             params:
               provider: slack
               channel: "{{ Inputs.channel }}"
-              message: "<@{{ LoopItem.person | regex_replace('§§.*$', '') }}> posted an update for *Daily Standup*\n\n*What have you done since {{ Inputs.since }}?*\n>{{ Tasks['q1'].output.answer | replace('\n', '\n>') }}\n\n*What will you do today?*\n>{% if Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer | replace('\n', '\n>') }}{% else %}—{% endif %}\n\n*Anything blocking your progress?*\n>{% if Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer | replace('\n', '\n>') }}{% else %}—{% endif %}"
+              # One coloured block: Slack folds a long one behind "Show more".
+              style: attachment
+              color: "#2EB67D"
+              message: "<@{{ LoopItem.person | regex_replace('§§.*$', '') }}> posted an update for *Daily Standup*\n\n*What have you done since {{ Inputs.since }}?*\n{{ Tasks['q1'].output.answer }}\n\n*What will you do today?*\n{% if Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n*Anything blocking your progress?*\n{% if Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}"
         output:
           slack_id: "{{ LoopItem.person | regex_replace('§§.*$', '') }}"
           done_status: "{{ Tasks['q1'].output.status | default('skipped') }}"

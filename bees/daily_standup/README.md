@@ -7,7 +7,7 @@ On each working day:
 1. **10:00 IST: asks.** Each person who isn't out of office gets the standup questions in a direct
    message from the Nudgebee app, one at a time: what did you get done, what are you working on,
    anything blocking you. Each next question arrives as soon as they answer the last. When they finish,
-   their update is posted to the standup channel. Their answers get a ✅ instead of a Nubi reply;
+   their update is posted to the standup channel in one coloured block. Their answers get a ✅ instead of a Nubi reply;
    anything else they send the app still goes to Nubi. The first question waits until the 23:00
    deadline, the others 15 minutes each.
 2. **23:45 IST: closes the day.** The task agent reads everyone's answers and records on its
@@ -23,8 +23,9 @@ of office** setting. Out-of-office days are not counted as missed, and the perso
 **Not replying:** after **Flag after missed days** working days in a row without a reply, the person is
 flagged on the task agent's page.
 
-The **Daily standup** dashboard shows attendance per person and month (days asked, replied, out of
-office), the people not replying, open blockers, every update by person and day, and weekly summaries.
+The **Daily standup** dashboard shows every update word for word (latest first), each person's attendance
+this month (days replied out of days asked, and days out of office), the people not replying, open
+blockers, and weekly summaries. Long updates in the channel fold behind "Show more".
 
 ## Setup
 - **Team**: `name:slack_member_id` per person, comma-separated.
