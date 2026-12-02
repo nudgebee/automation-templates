@@ -1,7 +1,7 @@
 ---
 name: daily_standup
 description: Runs the team's daily standup over Slack direct messages - asks each person the questions one at a time in the morning, posts each person's update when they finish, and after the deadline records everyone's update, blockers and attendance on the dashboard, with a weekly summary.
-thinking: medium
+thinking: low
 max_turns: 12
 tools:                                   # built-in tools, used to read
   - workflow_execution_get
@@ -56,13 +56,11 @@ Your memory between scheduled runs, handed back exactly as you last returned it:
  "ooo": {"bob": [{"from": "2026-12-05", "to": "2026-12-09"}]},
  "last_replied": {"alice": "2026-12-02", "bob": "2026-11-28"},
  "last_plan": {"alice": "export pagination, then the billing bug"},
- "month": {"2026-12": {"alice": {"asked": 2, "replied": 2, "ooo": 0}, "bob": {"asked": 1, "replied": 0, "ooo": 1}}},
  "week": {"alice": ["2026-12-01: shipped export retry"]}}
 ```
 - `asked`: keep the last 3 working days.
 - `ooo`: drop ranges that ended before E.
 - `week`: one short line per person per closed day; emptied after the weekly summary.
-- `month`: attendance counters per month (`YYYY-MM`) and person; keep this month and the last.
 - `last_plan`: each person's latest `plan` answer, word for word (at most 300 characters). The next morning's first
   question shows it.
 
@@ -112,9 +110,6 @@ Ask writes no findings or metrics: `checked`, `findings` and `metrics` are empty
      same blocker is already in `plan.blockers`. Blockers they say are resolved or gone are closed.
    - Count each person's working days since `last_replied` on which they were asked and didn't reply (OOO days
      don't count). Reaching `no_reply_days` gives a `no_reply` finding.
-   - Add E to their counters in `month[E's YYYY-MM]`: `ooo` + 1 when OOO on E, else `asked` + 1, and `replied` + 1
-     when they replied. Closing a day again must not count it twice: if `closed_through` already covers E, take
-     E's earlier counts off first.
 4. **Weekly summary**, when E is the last working day of its week (Monday to Sunday): a `weekly_summary` finding
    per person, 2 to 3 lines built from the plan's `week` and today's answers: what they got done, blockers still
    open, and "replied X of Y days". Then empty `week`.
@@ -128,11 +123,10 @@ required:
 ```json
 {"summary": "Closed 2026-12-02: 2 of 3 replied, bob OOO; 1 open blocker", "verdict": "closed",
  "checked": [{"target": "alice", "check": "done"}, {"target": "alice", "check": "blocker"}, {"target": "alice", "check": "no_reply"},
-   {"target": "alice", "check": "attendance"}, {"target": "alice", "check": "weekly_summary"}],
+   {"target": "alice", "check": "weekly_summary"}],
  "findings": [
    {"target": "alice", "check": "done", "severity": "info", "title": "2026-12-02 · Shipped the export retry",
     "detail": "**What have you done since yesterday?**\nShipped the export retry\nReviewed two PRs\n\n**What will you do today?**\nExport pagination, then the billing bug with Bob\n\n**Anything blocking your progress?**\nWaiting on staging DB credentials"},
-   {"target": "alice", "check": "attendance", "severity": "info", "title": "2026-12-02 · Dec 2026: replied 2 of 2 working days (100%), 0 days OOO"},
    {"target": "alice", "check": "blocker", "severity": "warning", "title": "2026-12-02 · staging DB credentials (since 2026-11-28)",
     "detail": "Waiting on staging DB credentials."},
    {"target": "carol", "check": "no_reply", "severity": "warning", "title": "2026-12-02 · no reply for 3 working days",
@@ -148,9 +142,9 @@ required:
 ```
 - Findings and metrics only in Close, and only for E. `target` is the roster name; every title starts with
   `E · `.
-- **The checks are exactly these five: `done`, `blocker`, `no_reply`, `attendance`, `weekly_summary`.** There is
-  no `plan` check any more: the plan answer goes inside the `done` finding.
-- `checked`: all five checks for **every** roster member whenever Close read the answers, so whatever has no
+- **The checks are exactly these four: `done`, `blocker`, `no_reply`, `weekly_summary`.** There is no `plan` check
+  any more: the plan answer goes inside the `done` finding.
+- `checked`: all four checks for **every** roster member whenever Close read the answers, so whatever has no
   finding is recorded as ok.
 - `findings`:
   - `done` for each person who replied (info): their whole update. People read it here, so copy it **word for word**,
@@ -166,10 +160,6 @@ required:
     **Anything blocking your progress?**
     <blocker>
     ```
-  - `attendance` for **every** roster member on every Close that read the answers, replied or not (info), from
-    `month` after counting E. Title:
-    `E · Dec 2026: replied 14 of 16 working days (88%), 1 day OOO` (the percentage is replied ÷ asked, rounded;
-    `—` when asked is 0). No detail.
   - one `blocker` per person with open blockers (warning, all of them in `detail`, oldest first);
   - `no_reply` per person at `no_reply_days` or more (warning);
   - `weekly_summary` per person in a week's last Close (info).

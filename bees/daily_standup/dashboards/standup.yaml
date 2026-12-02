@@ -1,5 +1,5 @@
 title: Daily standup
-description: Each person's standup updates word for word, attendance this month, open blockers, and weekly summaries. Installed with the task agent.
+description: Each person's standup updates word for word, attendance, open blockers, and weekly summaries. Installed with the task agent.
 definition:
   time_from: now-30d
   panels:
@@ -10,6 +10,7 @@ definition:
       datasource: nudgebee
       grid_pos: { x: 0, y: 0, w: 12, h: 14 }
       options:
+        empty_state: { title: No updates yet, description: Updates are recorded at each working day's 23:45 close. }
         columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: detail, title: Update }]
       targets:
         - ref_id: A
@@ -21,22 +22,23 @@ definition:
             order_by: [{ column: day, order: desc }, { column: target, order: asc }]
             limit: 300
     - id: 8
-      title: Attendance this month
-      description: Per person - working days replied out of days asked this month (out-of-office days excluded), as of each close. Latest first.
+      title: Attendance
+      description: Per person, over the dashboard's time range - working days asked (out-of-office days excluded), days replied, and days out of office.
       type: table
       datasource: nudgebee
       grid_pos: { x: 0, y: 14, w: 6, h: 8 }
       options:
-        columns: [{ name: target, title: Person }, { name: title, title: Attendance }]
+        empty_state: { title: No attendance yet, description: Counted at each working day's 23:45 close. }
+        columns: [{ name: target, title: Person }, { name: metric, title: What }, { name: sum_amount, title: Days }]
       targets:
         - ref_id: A
           time_column: day
           query:
-            table: bee_findings_v2
-            columns: [{ name: day }, { name: target }, { name: title }]
-            where: { _and: [ { _binary: { check: { _eq: attendance } } }, { _binary: { result: { _eq: finding } } } ] }
-            order_by: [{ column: day, order: desc }, { column: target, order: asc }]
-            limit: 100
+            table: bee_metric_amounts_v2
+            columns: [{ name: target }, { name: metric }, { name: sum_amount }]
+            where: { _and: [ { _binary: { metric: { _in: [asked, replied, ooo] } } } ] }
+            order_by: [{ column: target, order: asc }, { column: metric, order: asc }]
+            limit: 300
     - id: 9
       title: Not replying
       description: People who haven't replied for the set number of working days in a row.
@@ -44,6 +46,7 @@ definition:
       datasource: nudgebee
       grid_pos: { x: 6, y: 14, w: 6, h: 8 }
       options:
+        empty_state: { title: Everyone is replying, description: Nobody has missed the set number of working days in a row., tone: ok }
         columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: What }]
       targets:
         - ref_id: A
@@ -61,6 +64,7 @@ definition:
       datasource: nudgebee
       grid_pos: { x: 0, y: 22, w: 12, h: 6 }
       options:
+        empty_state: { title: No open blockers, description: Nobody named a blocker that is still open., tone: ok }
         columns: [{ name: day, title: Day }, { name: target, title: Person }, { name: title, title: Blocker }, { name: detail, title: Detail }]
       targets:
         - ref_id: A
@@ -93,6 +97,7 @@ definition:
       datasource: nudgebee
       grid_pos: { x: 0, y: 35, w: 12, h: 8 }
       options:
+        empty_state: { title: No weekly summary yet, description: Written at the close of the week's last working day. }
         columns: [{ name: target, title: Person }, { name: day, title: Week ending }, { name: detail, title: Summary }]
       targets:
         - ref_id: A

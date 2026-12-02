@@ -24,7 +24,7 @@ of office** setting. Out-of-office days are not counted as missed, and the perso
 flagged on the task agent's page.
 
 The **Daily standup** dashboard shows every update word for word (latest first), each person's attendance
-this month (days replied out of days asked, and days out of office), the people not replying, open
+(days asked, days replied, and days out of office), the people not replying, open
 blockers, and weekly summaries. Long updates in the channel fold behind "Show more".
 
 ## Setup
