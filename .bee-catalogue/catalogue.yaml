@@ -18,3 +18,8 @@ bees:
     version: 0.2.2
     checksum: ea88034784ed1aae0ff154af3c55cc021ab79cd4db2134e5b50f307259b98171
     tags: [github, code-review]
+  - name: recurring_issue_hunter
+    source: ./bees/recurring_issue_hunter
+    version: 0.1.0
+    checksum: 760c22d6c6cf21832de0c102d445e19fd4d35b0090e707e28864f176d3a52baf
+    tags: [reliability, incidents, tickets]

@@ -1,0 +1,58 @@
+# Finds the account's recurring problems. Read tier (events.group only reads), so it runs without
+# asking. Two groupings over the last 4 weeks, counted per week:
+#   - subjects: one group per workload or resource (a pod counts as its workload), every alert on it
+#     together. EC2 instance alarms named <...>-<Metric>-Alarm are left to fleets.
+#   - fleets: EC2 instance alarms grouped by metric (WindowsCPUUtilization on 40 instances is one group).
+# Heartbeat alerts and autoscaling alarms (they fire by design) are left out of both. Each group
+# carries a stable group_id and the newest investigation written in the window, if any.
+summary: Find this account's problems that fired in most of the last 4 weeks.
+slug: recurring_issue_hunter__find_recurring
+name: "Find recurring problems"
+description: "Groups the last 4 weeks of the account's events by workload or resource and by instance-alarm fleet, keeps the groups that fired often enough, and returns each with its weekly counts and newest investigation. Makes no change."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: min_weeks, type: number, required: false, default: 3, description: "Weeks (of the last 4) a group must have fired in" }
+    - { id: min_events, type: number, required: false, default: 5, description: "Events a group must have in the 4 weeks" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: subjects
+      type: events.group
+      params:
+        group_by: subject
+        days: 28
+        bucket: week
+        filters:
+          exclude:
+            - { subject_name: "^i-[0-9a-f]{8,17}$", aggregation_key: "[A-Za-z]+-Alarm" }
+            - { aggregation_key: "^(Watchdog|InfoInhibitor)( .*)?$" }
+            - { aggregation_key: "(?i)(TargetTracking-|scaling)" }
+        having:
+          min_events: "{{ Inputs.min_events }}"
+          min_buckets: "{{ Inputs.min_weeks }}"
+          any_priority: [CRITICAL, HIGH, P0, P1, P2]
+        include_analysis: true
+        limit: 50
+      timeout: "2m"
+    - id: fleets
+      type: events.group
+      params:
+        group_by: custom
+        key:
+          - { field: aggregation_key, extract: "([A-Za-z]+)-Alarm" }
+        days: 28
+        bucket: week
+        filters:
+          match: { subject_name: "^i-[0-9a-f]{8,17}$", aggregation_key: "[A-Za-z]+-Alarm" }
+          exclude:
+            - { aggregation_key: "(?i)(TargetTracking-|scaling)" }
+        having:
+          min_events: "{{ Inputs.min_events }}"
+          min_buckets: "{{ Inputs.min_weeks }}"
+          any_priority: [CRITICAL, HIGH, P0, P1, P2]
+        include_analysis: true
+        limit: 50
+      timeout: "2m"
+  timeout: "5m"

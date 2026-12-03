@@ -1,0 +1,43 @@
+# Asks a person, then opens the ticket for one recurring problem. The approval step is part of the
+# automation, so the ticket waits for a person whatever the install's mode is: tickets.create alone is
+# read tier and would run without asking. core.approval does not stop a run on reject by itself, so
+# the ticket step runs only on approve. The run waits up to 7 days for the answer; the task agent
+# never waits for it, and finds the ticket (or the rejection) on a later run.
+summary: Ask a person, then open the ticket for one recurring problem.
+slug: recurring_issue_hunter__open_issue
+name: "Ask to open a recurring-problem ticket"
+description: "Shows the ticket a person would get and waits for approve or reject. On approve, opens it in the ticket project; on reject, opens nothing."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: project_key, type: string, required: true, description: "The tracker_project setting: owner/name, or a Jira key" }
+    - { id: title, type: string, required: true, description: "Recurring: <account> · <subject> · <main alert>" }
+    - { id: description, type: string, required: true, description: "The ticket body, as the write-ticket skill says, ending with the problem_id line" }
+    - { id: problem_id, type: string, required: true, description: "The group's group_id from find_recurring" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: approve
+      type: core.approval
+      params:
+        message: |-
+          The Recurring Issue Hunter asks to open this ticket in **{{ Inputs.project_key }}**.
+
+          **{{ Inputs.title }}**
+
+          {{ Inputs.description }}
+      timeout: "168h"
+    - id: create
+      type: tickets.create
+      depends_on: [approve]
+      if: "{{ Tasks['approve'].output.status == 'approve' }}"
+      params:
+        integration_id: "{{ Install.integrations.tracker.id }}"
+        project_key: "{{ Inputs.project_key }}"
+        title: "{{ Inputs.title }}"
+        description: "{{ Inputs.description }}"
+      timeout: "2m"
+  output:
+    decision: "{{ Tasks['approve'].output.status }}"
+  timeout: "170h"
