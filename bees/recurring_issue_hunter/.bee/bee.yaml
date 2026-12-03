@@ -1,0 +1,105 @@
+schema: bee/v1
+name: recurring_issue_hunter            # canonical: snake_case, fixed forever
+display_name: Recurring Issue Hunter
+version: 0.1.0
+description: Once a week, finds the problems that keep coming back on this account (the same workload, resource or fleet alerting week after week), works out why, and asks to open one ticket per problem with the evidence and a proposed fix. Every ticket waits for a person's approval.
+author: { name: Nudgebee }
+
+install:
+  account_types: [k8s, aws, azure, gcp]
+  scope: [account]
+
+integrations:
+  - id: tracker
+    types: [github, gitlab, jira]
+    access: write
+    required: false
+    why: Opens one ticket per recurring problem, after a person approves it, and adds the new counts to it every week. Without it, the problems are listed on the task agent's page only.
+
+settings:
+  tracker_project:
+    type: string
+    title: Ticket project
+    description: Where tickets go. A repository as owner/name for GitHub or GitLab, or a Jira project key. Leave empty without a tracker.
+    default: ""
+  min_weeks:
+    type: number
+    title: Weeks seen
+    description: A problem counts as recurring when it fired in at least this many of the last 4 weeks.
+    default: 3
+  min_events:
+    type: number
+    title: Events seen
+    description: And fired at least this many times in those 4 weeks.
+    default: 5
+  max_open_asks:
+    type: number
+    title: Open asks
+    description: At most this many ticket asks wait for approval at once. The rest wait their turn.
+    default: 5
+  exclude_namespaces:
+    type: string
+    title: Namespaces to leave out
+    description: Comma-separated namespaces whose problems are never reported, for example demo or load-test namespaces.
+    default: ""
+
+output:                                 # summary, evidence and runs are built in
+  stage: { enum: [nothing_recurring, asked, tracking, unsure] }
+  verdict: { enum: [found, none] }
+  checked:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [recurring] }
+      required: [target, check]
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [recurring] }
+        severity: { enum: [warning, critical] }
+        title: { type: string }
+        detail: { type: string }
+        value: { type: number }
+        unit: { enum: [events] }
+        link: { type: string }
+        state: { enum: [open, planned] }
+        next: { enum: [ticket, review] }
+      required: [target, check, severity, title, detail, value, unit]
+  metrics:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        metric: { type: string, enum: [recurring_problems, tickets_asked, tickets_opened] }
+        value: { type: number }
+      required: [target, metric, value]
+  plan:
+    type: object
+
+# The task agent's page is the list: one finding per recurring problem (what keeps happening, the
+# cause, the ticket or the ask). The plan (each problem's id, ask and ticket) is kept by the platform
+# and handed to the next run.
+findings:
+  checked_field: checked
+  findings_field: findings
+  units: [events, problems, asks, tickets]
+  metrics_field: metrics
+  metrics:
+    recurring_problems: { kind: gauge, unit: problems }
+    tickets_asked: { kind: events, unit: asks }
+    tickets_opened: { kind: events, unit: tickets }
+
+memory:
+  plan_field: plan
+
+budget:
+  # Uncached input + output per run; input read from the prompt cache does not count.
+  max_tokens_per_run: 400000
+  max_runs_per_day: 2                   # the weekly run plus one by hand
+  timeout: 20m
