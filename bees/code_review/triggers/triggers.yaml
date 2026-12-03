@@ -1,0 +1,19 @@
+# A comment that starts with /nubi review on a pull request, by a member of the repository, on a pull request a member
+# opened. Comments from outside contributors, and pull requests from outside forks, are ignored.
+triggers:
+  - type: webhook
+    name: review_asked
+    params:
+      integration: hook
+      filter: >-
+        {{ webhook.action == 'created'
+           and webhook.issue.pull_request is defined
+           and (webhook.comment.body | trim | lower)[:12] == '/nubi review'
+           and webhook.comment.author_association in ['OWNER', 'MEMBER', 'COLLABORATOR']
+           and webhook.issue.author_association in ['OWNER', 'MEMBER', 'COLLABORATOR'] }}
+      message: >-
+        Review asked on {{ webhook.repository.full_name }}#{{ webhook.issue.number }}
+        by {{ webhook.comment.user.login }} (comment {{ webhook.comment.id }}):
+        {{ webhook.comment.body | truncate(200) }}
+    dedupe: "{{ webhook.repository.full_name }}#{{ webhook.issue.number }}"
+    window: 15m

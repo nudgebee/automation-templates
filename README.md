@@ -67,7 +67,7 @@ A task agent is an AI teammate for one narrow job, packaged as a folder under `b
 - `triggers/`: when it wakes;
 - `evals/`: test cases.
 
-`.bee-catalogue/catalogue.yaml` lists the bees and pins each one's version and checksum. runbook-server checks every pack on sync and refuses any that doesn't match. After changing a pack, bump its `version` and update the checksum (runbook-server's `beelint` prints it).
+`.bee-catalogue/catalogue.yaml` lists the bees and pins each one's version and checksum. runbook-server checks every pack on sync and refuses any that doesn't match. After changing a pack, bump its `version` and update its catalogue entry: `python3 scripts/check_catalogue.py --fix` writes the version and checksum (the same checksum runbook-server's `beelint` prints), and CI fails when they don't match.
 
 ## How it's consumed
 
