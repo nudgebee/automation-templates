@@ -16,5 +16,5 @@ bees:
   - name: code_review
     source: ./bees/code_review
     version: 0.2.1
-    checksum: 86069486d6d37a8ce18b53ddbfe575d791c6268b5e7c0054a5bc9f44cd8094e9
+    checksum: 2acaa87d8bae5576ad186f2ca29d879d2f4299311638d0b750881270adfb272c
     tags: [github, code-review]
