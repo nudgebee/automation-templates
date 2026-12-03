@@ -29,8 +29,7 @@ how serious it is (`[security · high]`). It never approves or requests changes.
    reaction).
 
 ## Limits
-- Only members (owner, member, collaborator) can ask, and only on pull requests a member opened; pull requests
-  from outside forks are not reviewed yet.
+- Only members (owner, member, collaborator) can ask. Pull requests from forks are not reviewed yet.
 - Pull requests over **Largest change reviewed** lines (default 10000) get a note instead of a review.
 - One review per pull request per 15 minutes.
 - GitHub only.
