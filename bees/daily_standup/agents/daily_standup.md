@@ -126,7 +126,7 @@ required:
    {"target": "alice", "check": "weekly_summary"}],
  "findings": [
    {"target": "alice", "check": "done", "severity": "info", "title": "2026-12-02 · Shipped the export retry",
-    "detail": "**What have you done since yesterday?**\nShipped the export retry\nReviewed two PRs\n\n**What will you do today?**\nExport pagination, then the billing bug with Bob\n\n**Anything blocking your progress?**\nWaiting on staging DB credentials"},
+    "detail_from": {"workflow_id": "01900000-0000-7000-8000-00000000000a", "execution_id": "01900000-0000-7000-8000-000000000001", "key": "U012AB3CD", "key_field": "slack_id", "field": "update"}},
    {"target": "alice", "check": "blocker", "severity": "warning", "title": "2026-12-02 · staging DB credentials (since 2026-11-28)",
     "detail": "Waiting on staging DB credentials."},
    {"target": "carol", "check": "no_reply", "severity": "warning", "title": "2026-12-02 · no reply for 3 working days",
@@ -147,19 +147,10 @@ required:
 - `checked`: all four checks for **every** roster member whenever Close read the answers, so whatever has no
   finding is recorded as ok.
 - `findings`:
-  - `done` for each person who replied (info): their whole update. People read it here, so copy it **word for word**,
-    never shortened or reworded. Title: `E · ` + the first line of their `done` answer (at most 80 characters).
-    Detail, with `—` for a question they didn't answer:
-    ```
-    **What have you done since <since>?**
-    <done>
-
-    **What will you do today?**
-    <plan>
-
-    **Anything blocking your progress?**
-    <blocker>
-    ```
+  - `done` for each person who replied (info): their whole update. **Never write the update yourself:** point at
+    it with `detail_from`, and the platform copies it in word for word:
+    `"detail_from": {"workflow_id": <asked[E].workflow_id>, "execution_id": <asked[E].execution_id>, "key": <their slack_id>, "key_field": "slack_id", "field": "update"}`.
+    Leave `detail` out. Title: `E · ` + the first line of their `done` answer (at most 80 characters).
   - one `blocker` per person with open blockers (warning, all of them in `detail`, oldest first);
   - `no_reply` per person at `no_reply_days` or more (warning);
   - `weekly_summary` per person in a week's last Close (info).

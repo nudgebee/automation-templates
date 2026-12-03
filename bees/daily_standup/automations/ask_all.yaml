@@ -6,7 +6,7 @@ summary: Ask each person the standup questions one at a time and post their upda
 slug: daily_standup__ask_all
 name: "Ask the standup questions"
 description: "DMs each person the three standup questions one by one, waiting for each answer, and posts their update to the channel when they finish."
-version: 1.0.4
+version: 1.0.5
 definition:
   version: "v1"
   inputs:
@@ -69,4 +69,6 @@ definition:
           plan: "{{ Tasks['q2'].output.answer | default('') }}"
           blocker_status: "{{ Tasks['q3'].output.status | default('skipped') }}"
           blocker: "{{ Tasks['q3'].output.answer | default('') }}"
+          # The whole update as Markdown, for the task agent to point its finding at word for word.
+          update: "**What have you done since {{ Inputs.since }}?**\n{% if Tasks['q1'].output.status == 'answered' %}{{ Tasks['q1'].output.answer }}{% else %}—{% endif %}\n\n**What will you do today?**\n{% if Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n**Anything blocking your progress?**\n{% if Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}"
   timeout: "10m"
