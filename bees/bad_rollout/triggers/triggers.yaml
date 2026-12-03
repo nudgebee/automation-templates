@@ -1,0 +1,17 @@
+# What starts the task agent. The platform reads the alert's Deployment before the agent starts and
+# skips the run, with the reason on the run, unless a version deployed in the last 3 hours could be
+# rolled back (require_new_version_within). It also keeps one run per Deployment and version for
+# 90 minutes, so no dedupe is written here.
+triggers:
+  - name: pod_failing
+    type: event
+    params:
+      # The in-cluster agent's own alerts and the Prometheus alerts it forwards, on a Deployment's
+      # pods. An event without event_type is matched by its aggregation_key.
+      event_type: [report_crash_loop, image_pull_backoff_reporter, KubePodCrashLooping, KubePodNotReady]
+      on: event.created
+    require_new_version_within: 3h
+  # "@bad_rollout is orders-api in shop a bad rollout?" A chat run gives a verdict only: a rollback
+  # needs the alert it is about, so the platform refuses one started from chat.
+  - name: chat
+    type: chat

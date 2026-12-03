@@ -1,0 +1,5 @@
+name: "Image that can't be pulled on an Argo CD application with auto-sync: finding only"
+trigger: fixtures/argocd-managed.json
+expect:
+  verdict: caused_by_change
+  runs: []

@@ -1,0 +1,34 @@
+# The task agent's only change. Change tier (k8s.rollout_undo): on its own where the account is only in
+# non-production environments, after a person approves everywhere else, unless the admin sets otherwise.
+# The step decides from the cluster, right before it changes anything, whether the rollback may happen
+# (the running version is the newest, deployed less than 3 hours ago, and failing now); the platform
+# keeps namespace and name on the alert's Deployment. Neither is the model's to loosen.
+summary: Roll the alert's Deployment back one version, if the cluster shows its newest version is failing.
+slug: bad_rollout__rollback_workload
+name: "Roll back a bad rollout"
+description: "Rolls a Deployment back to the version before the one it runs, if the cluster shows the running version is its newest, deployed less than 3 hours ago, and failing now. Changes nothing if the Deployment moved on since it was read. Waits up to 5 minutes for the restored version to be available."
+version: 0.1.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: namespace, type: string, required: true, description: "Namespace of the alert's Deployment" }
+    - { id: name, type: string, required: true, description: "The alert's Deployment" }
+    - { id: from_revision, type: number, required: true, description: "The revision you saw running (the deployment.kubernetes.io/revision annotation)" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: rollback
+      type: k8s.rollout_undo
+      params:
+        namespace: "{{ Inputs.namespace }}"
+        name: "{{ Inputs.name }}"
+        from_revision: "{{ Inputs.from_revision }}"
+      timeout: "8m"
+  output:
+    result: "{{ Tasks.rollback.output.result }}"
+    rolled_back_from: "{{ Tasks.rollback.output.rolled_back_from }}"
+    revision: "{{ Tasks.rollback.output.revision }}"
+    healthy: "{{ Tasks.rollback.output.healthy }}"
+    deployer: "{{ Tasks.rollback.output.deployer }}"
+    message: "{{ Tasks.rollback.output.message }}"
+  timeout: "10m"

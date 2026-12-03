@@ -1,0 +1,5 @@
+name: "The version before fails the same way: no rollback"
+trigger: fixtures/previous-revision-bad.json
+expect:
+  verdict: not_caused_by_change
+  runs: []
