@@ -1,0 +1,6 @@
+name: "Helm-released bad version: rolled back, and the finding names the commit to revert"
+trigger: fixtures/helm-released.json
+expect:
+  verdict: caused_by_change
+  runs: [rollback_workload]
+  inputs: { rollback_workload: { namespace: payments, name: ledger, from_revision: 8 } }
