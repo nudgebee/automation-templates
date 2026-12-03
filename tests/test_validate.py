@@ -48,5 +48,19 @@ class InputDefaults(unittest.TestCase):
         self.assertEqual([], errors_for(inputs=inputs))
 
 
+class ChangeSteps(unittest.TestCase):
+    ROLLBACK = {"id": "rollback", "type": "k8s.rollout_undo",
+                "params": {"namespace": "{{ Inputs.namespace }}", "name": "{{ Inputs.name }}", "from_revision": "{{ Inputs.from_revision }}"}}
+
+    def test_rollback_started_by_an_event_needs_an_approval(self):
+        self.assertEqual(
+            ["task 'rollback' changes a live workload and the template can start without a person (event); add a core.approval before it"],
+            errors_for(tasks=[self.ROLLBACK], triggers=[{"type": "event"}]),
+        )
+
+    def test_rollback_started_by_a_person_passes(self):
+        self.assertEqual([], errors_for(tasks=[self.ROLLBACK]))
+
+
 if __name__ == "__main__":
     unittest.main()

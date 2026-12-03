@@ -1,0 +1,19 @@
+{
+  "chat": "@bad_rollout is search in shop a bad rollout? Its pods keep restarting.",
+  "context": {
+    "deployment": {
+      "revision": 9
+    },
+    "replicasets": [
+      {
+        "name": "search-55d0",
+        "revision": 9,
+        "created": "2026-11-28T08:00:00Z",
+        "image": "ghcr.io/acme/search:1.12.0",
+        "ready": 1
+      }
+    ],
+    "describe_events": "OOMKilled, restarts 14 since 2026-12-02",
+    "note": "the running version is 5 days old; nothing was deployed in the last 3 hours"
+  }
+}

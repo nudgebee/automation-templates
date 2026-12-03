@@ -1,0 +1,5 @@
+name: "The new version caused it, but it ran a migration: recommend, don't roll back"
+trigger: fixtures/migration-in-release.json
+expect:
+  verdict: caused_by_change
+  runs: []
