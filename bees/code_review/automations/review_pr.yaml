@@ -16,9 +16,9 @@ definition:
     - { id: pr_number, type: number, required: true, description: "The pull request's number" }
     - { id: comment_id, type: number, required: true, description: "The id of the comment that asked for the review" }
     - { id: lenses, type: array, required: true, description: "What to look for, as lens names: correctness, security, design, performance, tests, or a lens the repository defines in .nudgebee/review/<name>.md" }
-    - { id: lens_map, type: string, required: false, description: "Extra lenses by path, glob:lens+lens;… — the code agent applies them to matching files" }
-    - { id: max_comments, type: number, required: false, description: "Most comments in the review (default 20)" }
-    - { id: max_lines, type: number, required: false, description: "Changed lines above which the pull request is not reviewed (default 10000)" }
+    - { id: lens_map, type: string, required: false, default: "", description: "Extra lenses by path, glob:lens+lens;… — the code agent applies them to matching files" }
+    - { id: max_comments, type: number, required: false, default: 20, description: "Most comments in the review (default 20)" }
+    - { id: max_lines, type: number, required: false, default: 10000, description: "Changed lines above which the pull request is not reviewed (default 10000)" }
   triggers:
     - type: manual
   tasks:
@@ -67,12 +67,14 @@ definition:
         repo: "{{ Inputs.repo }}"
         pr_number: "{{ Inputs.pr_number }}"
         commit_id: "{{ Tasks['review'].output.head_sha }}"
-        body: "{{ Tasks['review'].output.data.summary | default('The review produced no summary.') }}{% if Tasks['review'].output.data.also_noticed %}\n\n**Also noticed** (not on a changed line, or over the comment limit):{% for c in Tasks['review'].output.data.also_noticed %}\n- `{{ c.path }}:{{ c.line }}` [{{ c.lens | default('review') }} · {{ c.severity }}] {{ c.body }}{% endfor %}{% endif %}\n\n<sub>Reviewed by the Nudgebee Code Review task agent for: {{ Inputs.lenses | join(', ') }}.</sub>"
+        # Summary, then a result line that says plainly whether anything was found and what was checked.
+        body: "{% set d = Tasks['review'].output.data %}{% set n = d.comments | default([]) | length %}{% set s = d.stats | default({}) %}{{ d.summary | default('The review produced no summary.') }}\n\n**Result:** {% if n == 0 %}no problems found{% elif n == 1 %}1 problem, commented below{% else %}{{ n }} problems, commented below{% endif %}. Looked for {{ Inputs.lenses | join(' and ') }} problems in {{ s.files_in_diff | default(0) | int }} files ({{ s.changed_lines | default(0) | int }} changed lines){% if s.checked %}; {{ s.checked | int }} possible problems were checked against the code and {{ s.confirmed | default(0) | int }} held up{% endif %}.{% if d.also_noticed %}\n\n**Also noticed** (not on a changed line, or over the comment limit):{% for c in d.also_noticed %}\n- `{{ c.path }}:{{ c.line }}` [{{ c.lens | default('review') }} · {{ c.severity }}] {{ c.body }}{% endfor %}{% endif %}\n\n<sub>Reviewed by the Nudgebee Code Review task agent.</sub>"
         comments: "{{ Tasks['review'].output.data.comments | default([]) | tojson }}"
+  # A step skipped by its "if" has no output, so each value checks that the step ran before reading it.
   output:
-    review_url: "{{ Tasks['post'].output.review_url | default(Tasks['too_large'].output.review_url) | default('') }}"
-    posted: "{{ Tasks['post'].output.posted | default(0) }}"
-    moved_to_body: "{{ Tasks['post'].output.moved_to_body | default(0) }}"
-    too_large: "{{ Tasks['too_large'].output.review_url is defined }}"
-    comments: "{{ Tasks['review'].output.data.comments | default([]) | tojson }}"
+    review_url: "{% if 'post' in Tasks and Tasks['post'].output %}{{ Tasks['post'].output.review_url }}{% elif 'too_large' in Tasks and Tasks['too_large'].output %}{{ Tasks['too_large'].output.review_url }}{% endif %}"
+    posted: "{% if 'post' in Tasks and Tasks['post'].output %}{{ Tasks['post'].output.posted | int }}{% else %}0{% endif %}"
+    moved_to_body: "{% if 'post' in Tasks and Tasks['post'].output %}{{ Tasks['post'].output.moved_to_body | int }}{% else %}0{% endif %}"
+    too_large: "{{ 'too_large' in Tasks and Tasks['too_large'].output is defined and Tasks['too_large'].output is not none }}"
+    comments: "{% if 'review' in Tasks and Tasks['review'].output %}{{ Tasks['review'].output.data.comments | default([]) | tojson }}{% else %}[]{% endif %}"
   timeout: "28m"

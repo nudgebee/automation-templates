@@ -1,5 +1,7 @@
-# A comment that starts with /nubi review on a pull request, by a member of the repository, on a pull request a member
-# opened. Comments from outside contributors, and pull requests from outside forks, are ignored.
+# A comment that starts with /nubi review on a pull request, by a member of the repository. Comments from outside
+# contributors are ignored. The pull request's author is not checked: GitHub can report a member who opened a pull
+# request as CONTRIBUTOR, and a pull request from a branch of the repository needs push access anyway. Pull requests
+# from forks are refused by the review step.
 triggers:
   - type: webhook
     name: review_asked
@@ -9,8 +11,7 @@ triggers:
         {{ webhook.action == 'created'
            and webhook.issue.pull_request is defined
            and (webhook.comment.body | trim | lower)[:12] == '/nubi review'
-           and webhook.comment.author_association in ['OWNER', 'MEMBER', 'COLLABORATOR']
-           and webhook.issue.author_association in ['OWNER', 'MEMBER', 'COLLABORATOR'] }}
+           and webhook.comment.author_association in ['OWNER', 'MEMBER', 'COLLABORATOR'] }}
       message: >-
         Review asked on {{ webhook.repository.full_name }}#{{ webhook.issue.number }}
         by {{ webhook.comment.user.login }} (comment {{ webhook.comment.id }}):
