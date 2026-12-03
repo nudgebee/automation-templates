@@ -1,5 +1,5 @@
-# Adds this week's counts to a recurring-problem ticket a person already approved. Read tier (it only
-# writes to the tracker): runs without asking.
+# Adds this week's counts to a recurring-problem ticket a person opened from the task agent's page.
+# Runs without asking: it only comments on a ticket that already exists.
 summary: Add this week's counts to a recurring-problem ticket.
 slug: recurring_issue_hunter__update_issue
 name: "Comment on a recurring-problem ticket"

@@ -20,6 +20,6 @@ bees:
     tags: [github, code-review]
   - name: recurring_issue_hunter
     source: ./bees/recurring_issue_hunter
-    version: 0.1.0
-    checksum: 760c22d6c6cf21832de0c102d445e19fd4d35b0090e707e28864f176d3a52baf
+    version: 0.2.0
+    checksum: bacddb87918014564d5b9be3800f43638510bd7f72db76b7b6d1944cfb4b575b
     tags: [reliability, incidents, tickets]
