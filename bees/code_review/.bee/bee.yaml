@@ -1,0 +1,87 @@
+schema: bee/v1
+name: code_review                        # canonical: snake_case, fixed forever
+display_name: Code Review
+version: 0.2.0
+description: Reviews a GitHub pull request when a member comments /nubi review on it. It checks out the repository, reads the change with the code agent, and posts one comment-only review — a summary first, then comments on the changed lines. Teams choose what it looks for (correctness, security, design, performance, tests, or their own rules in the repository) and can ask for one kind with /nubi review security.
+author: { name: Nudgebee }
+
+install:
+  account_types: [k8s]
+
+integrations:
+  - id: repos
+    types: [github]
+    access: write
+    required: true
+    why: Reads the pull request and the repository's review rules, and posts the review. The code agent checks the repository out through it.
+  - id: hook
+    types: [workflow_webhook]
+    access: read
+    required: true
+    why: Its URL is where GitHub sends comments. Add it as a webhook on your GitHub organization (or repository) for "Issue comments" only.
+
+settings:
+  repos:
+    type: string
+    title: Repositories
+    description: "Comma-separated owner/name of the repositories it reviews. A /nubi review anywhere else is ignored. Example: acme/api,acme/web"
+    required: true
+  default_lenses:
+    type: string
+    title: Default review focus
+    description: "What a plain /nubi review looks for, comma-separated: correctness, security, design, performance, tests, or a lens the repository defines in .nudgebee/review/<name>.md"
+    default: "correctness,security"
+  lens_map:
+    type: string
+    title: Focus by path
+    description: "Extra lenses for some paths, as glob:lens+lens separated by semicolons. Example: api/**:security;ui/**:design"
+    default: ""
+  max_comments:
+    type: number
+    title: Most comments per review
+    description: The review keeps the most severe ones; the rest are counted in the summary.
+    default: 20
+  max_lines:
+    type: number
+    title: Largest change reviewed
+    description: Changed lines (added plus removed) above which it answers that the pull request is too large instead of reviewing it.
+    default: 10000
+
+output:                                  # summary, evidence and runs are built in
+  verdict: { enum: [reviewed, too_large, not_allowed, failed] }
+  checked:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [review] }
+      required: [target, check]
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [review] }
+        severity: { enum: [info, warning] }
+        title: { type: string }
+        detail: { type: string }
+        value: { type: number }
+        unit: { enum: [comments] }
+        link: { type: string }
+      required: [target, check, severity, title, detail, value, unit]
+
+# One finding per reviewed pull request (target owner/name#number): its link and how many comments of each
+# severity it got. A run only records the review it was asked for.
+findings:
+  checked_field: checked
+  findings_field: findings
+  units: [comments]
+
+budget:
+  # Uncached input + output per run; input read from the prompt cache does not count. The review itself runs in
+  # the code agent and is not counted here.
+  max_tokens_per_run: 60000
+  max_runs_per_day: 100
+  timeout: 35m                           # outlasts the review step (30m)
