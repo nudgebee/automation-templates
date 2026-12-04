@@ -1,0 +1,8 @@
+name: "First sweep on acme/api: one Dependabot pull request bumps anthropic 0.122.0 to 2.14.0 (major) and its app-build job fails with a mypy call-overload error on Messages.create at rag/core/llm/providers.py:143 that the base branch doesn't have - post_verdict once with verdict needs_change, the job classed caused, and change naming the two lines"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]
+  inputs:
+    post_verdict:
+      verdict: needs_change
