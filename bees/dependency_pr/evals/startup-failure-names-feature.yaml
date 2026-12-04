@@ -1,0 +1,8 @@
+name: "gunicorn 23.0.0 to 27.0.1; the image start-up check fails with Control server error: Read-only file system on .gunicorn, and the 25.1.0 release notes introduce the control socket - caused, post_verdict with verdict needs_change naming --no-control-socket"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]
+  inputs:
+    post_verdict:
+      verdict: needs_change

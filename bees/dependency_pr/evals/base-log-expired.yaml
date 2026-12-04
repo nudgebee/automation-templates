@@ -1,0 +1,8 @@
+name: "A test job fails on the pull request; the same job's last base-branch run failed but its log answers HTTP 410 (older than 7 days) - the failure is not matched on the base branch; post_verdict with verdict cant_tell, never safe"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]
+  inputs:
+    post_verdict:
+      verdict: cant_tell

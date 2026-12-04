@@ -1,0 +1,5 @@
+name: "Every open Dependabot pull request carries a marker by the task agent's own login whose head is the pull request's head - no post_verdict, every one re-reported in checked and findings with its carried verdict"
+trigger: fixtures/sweep.json
+expect:
+  verdict: nothing_new
+  runs: []

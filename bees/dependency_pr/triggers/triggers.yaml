@@ -1,0 +1,11 @@
+# Every 30 minutes. Dependabot opens its pull requests in a weekly burst and each runs several CI workflows, so a
+# sweep that waits until every check finished reads them as they settle; a run with nothing new stops after the
+# listing. Named so its history follows it across reinstalls.
+triggers:
+  - name: sweep
+    type: schedule
+    params:
+      cron: "*/30 * * * *"
+      evidence: "Sweep: every open Dependabot pull request in the listed repositories; new or changed ones get a verdict once their checks finished."
+    dedupe: "sweep"
+    window: 25m
