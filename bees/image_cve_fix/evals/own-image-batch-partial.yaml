@@ -1,0 +1,5 @@
+name: A finished fix ask for three own images opened one pull request and answered one image failed; only that image's fix_tries goes up and it joins the next ask
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: [open_image_fix_pr]
