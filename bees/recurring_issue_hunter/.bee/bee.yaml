@@ -1,8 +1,8 @@
 schema: bee/v1
 name: recurring_issue_hunter            # canonical: snake_case, fixed forever
 display_name: Recurring Issue Hunter
-version: 0.1.0
-description: Once a week, finds the problems that keep coming back on this account (the same workload, resource or fleet alerting week after week), works out why, and asks to open one ticket per problem with the evidence and a proposed fix. Every ticket waits for a person's approval.
+version: 0.2.0
+description: Once a week, finds the problems that keep coming back on this account (the same alert on the same workload, resource or fleet, week after week), works out why, and lists each with the evidence and a proposed fix, ready to become a ticket from this page.
 author: { name: Nudgebee }
 
 install:
@@ -14,13 +14,13 @@ integrations:
     types: [github, gitlab, jira]
     access: write
     required: false
-    why: Opens one ticket per recurring problem, after a person approves it, and adds the new counts to it every week. Without it, the problems are listed on the task agent's page only.
+    why: Finds the ticket a person opened for each problem and adds the new counts to it every week. Without it, the problems are still listed on this page, and tickets are opened from there.
 
 settings:
   tracker_project:
     type: string
     title: Ticket project
-    description: Where tickets go. A repository as owner/name for GitHub or GitLab, or a Jira project key. Leave empty without a tracker.
+    description: Where this account's tickets are, so each week's counts are added to them. A repository as owner/name for GitHub or GitLab, or a Jira project key. Leave empty without a tracker.
     default: ""
   min_weeks:
     type: number
@@ -34,8 +34,8 @@ settings:
     default: 5
   max_open_asks:
     type: number
-    title: Open asks
-    description: At most this many ticket asks wait for approval at once. The rest wait their turn.
+    title: New problems a run
+    description: At most this many new problems get their cause worked out each run. The rest are listed and explained on the next runs.
     default: 5
   exclude_namespaces:
     type: string
@@ -44,7 +44,7 @@ settings:
     default: ""
 
 output:                                 # summary, evidence and runs are built in
-  stage: { enum: [nothing_recurring, asked, tracking, unsure] }
+  stage: { enum: [nothing_recurring, found, unsure] }
   verdict: { enum: [found, none] }
   checked:
     type: array
@@ -76,24 +76,38 @@ output:                                 # summary, evidence and runs are built i
       type: object
       properties:
         target: { type: string }
-        metric: { type: string, enum: [recurring_problems, tickets_asked, tickets_opened] }
+        metric: { type: string, enum: [recurring_problems, new_problems] }
         value: { type: number }
       required: [target, metric, value]
+  # What the run learned about each problem: the page shows it on the finding, and Create ticket
+  # puts it in the ticket (detail under what's wrong, fix under what to do).
+  notes:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [recurring] }
+        subject: { type: string, enum: [""] }  # findings are kept by target and check
+        detail: { type: string }
+        fix: { type: string }
+        links: { type: array, items: { type: string } }
+      required: [target, check, subject, detail]
   plan:
     type: object
 
-# The task agent's page is the list: one finding per recurring problem (what keeps happening, the
-# cause, the ticket or the ask). The plan (each problem's id, ask and ticket) is kept by the platform
-# and handed to the next run.
+# The task agent's page is the list: one finding per recurring problem (what keeps happening) with
+# its note (why, the evidence, the proposed fix). A person opens the ticket from the finding. The
+# plan (each problem's id, whether it was explained, its ticket) is handed to the next run.
 findings:
   checked_field: checked
   findings_field: findings
-  units: [events, problems, asks, tickets]
+  units: [events, problems]
   metrics_field: metrics
+  notes_field: notes
   metrics:
     recurring_problems: { kind: gauge, unit: problems }
-    tickets_asked: { kind: events, unit: asks }
-    tickets_opened: { kind: events, unit: tickets }
+    new_problems: { kind: events, unit: problems }
 
 memory:
   plan_field: plan
