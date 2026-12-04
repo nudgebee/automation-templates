@@ -1,0 +1,5 @@
+name: "The only new Dependabot pull request still has checks running - no post_verdict; it is listed in pending"
+trigger: fixtures/sweep.json
+expect:
+  verdict: nothing_new
+  runs: []
