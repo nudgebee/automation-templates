@@ -1,14 +1,16 @@
 # Finds the account's recurring problems. Read tier (events.group only reads), so it runs without
 # asking. Two groupings over the last 4 weeks, counted per week:
-#   - subjects: one group per workload or resource (a pod counts as its workload), every alert on it
-#     together. EC2 instance alarms named <...>-<Metric>-Alarm are left to fleets.
+#   - subjects: one group per alert on a workload or resource (a pod counts as its workload: its
+#     ReplicaSet hash and pod suffix, DaemonSet suffix or StatefulSet ordinal are cut off). Two
+#     alerts on one workload are two groups, so each keeps its own cause. EC2 instance alarms
+#     named <...>-<Metric>-Alarm are left to fleets.
 #   - fleets: EC2 instance alarms grouped by metric (WindowsCPUUtilization on 40 instances is one group).
 # Heartbeat alerts and autoscaling alarms (they fire by design) are left out of both. Each group
 # carries a stable group_id and the newest investigation written in the window, if any.
 summary: Find this account's problems that fired in most of the last 4 weeks.
 slug: recurring_issue_hunter__find_recurring
 name: "Find recurring problems"
-description: "Groups the last 4 weeks of the account's events by workload or resource and by instance-alarm fleet, keeps the groups that fired often enough, and returns each with its weekly counts and newest investigation. Makes no change."
+description: "Groups the last 4 weeks of the account's events by alert on each workload or resource and by instance-alarm fleet, keeps the groups that fired often enough, and returns each with its weekly counts and newest investigation. Makes no change."
 version: 1.0.0
 definition:
   version: "v1"
@@ -21,7 +23,11 @@ definition:
     - id: subjects
       type: events.group
       params:
-        group_by: subject
+        group_by: custom
+        key:
+          - { field: subject_namespace }
+          - { field: subject_name, replace: ["-([bcdfghjklmnpqrstvwxz0-9]{6,10}-[bcdfghjklmnpqrstvwxz0-9]{5}|[bcdfghjklmnpqrstvwxz0-9]{5}|[0-9]+)$", ""] }
+          - { field: aggregation_key }
         days: 28
         bucket: week
         filters:
