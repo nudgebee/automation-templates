@@ -1,0 +1,5 @@
+name: "A run started by hand with gaps to fix: findings only, no ask, no metrics"
+trigger: fixtures/run-by-hand.json
+expect:
+  verdict: reported
+  runs: []

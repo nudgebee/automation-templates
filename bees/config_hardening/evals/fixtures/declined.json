@@ -1,0 +1,67 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "checkout",
+      "replicas": 3,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": null,
+          "liveness": {
+            "tcpSocket": {
+              "port": 8080
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "Deployment",
+      "name": "cart",
+      "replicas": 2,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": null,
+          "liveness": {
+            "tcpSocket": {
+              "port": 8080
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "pdbs": [],
+  "closed_prs": [
+    {
+      "repo": "acme/deploy",
+      "title": "[config-hardening] shop/Deployment/cart: add a readiness probe",
+      "merged": false
+    }
+  ],
+  "plan": {
+    "declined": [],
+    "inflight": [
+      {
+        "key": "shop/Deployment/checkout",
+        "repo": "acme/deploy",
+        "state": "asked",
+        "asked_at": "2026-12-03T16:02:11Z",
+        "workflow_id": "w1",
+        "execution_id": "e9",
+        "tries": 1
+      }
+    ]
+  },
+  "executions": {
+    "e9": {
+      "status": "FAILED",
+      "error": "the approval was rejected, so none of this run's steps ran"
+    }
+  }
+}

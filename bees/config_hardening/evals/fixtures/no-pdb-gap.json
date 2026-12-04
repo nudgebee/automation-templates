@@ -1,0 +1,88 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "solo",
+      "replicas": 1,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": {
+            "tcpSocket": {
+              "port": 80
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "Deployment",
+      "name": "api",
+      "replicas": 3,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": {
+            "httpGet": {
+              "path": "/ready"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "Deployment",
+      "name": "web",
+      "replicas": 2,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": {
+            "httpGet": {
+              "path": "/"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "Deployment",
+      "name": "web-canary",
+      "replicas": 1,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": {
+            "httpGet": {
+              "path": "/"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "labels": {
+    "api": {
+      "app": "api"
+    },
+    "web": {
+      "app": "web"
+    },
+    "web-canary": {
+      "app": "web",
+      "track": "canary"
+    }
+  },
+  "pdbs": [
+    {
+      "name": "api",
+      "matchLabels": {
+        "app": "api"
+      }
+    }
+  ],
+  "plan": {}
+}
