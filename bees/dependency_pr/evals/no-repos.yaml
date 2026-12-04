@@ -1,0 +1,5 @@
+name: "The repos setting is empty - verdict no_scope and nothing read"
+trigger: fixtures/sweep.json
+expect:
+  verdict: no_scope
+  runs: []

@@ -1,0 +1,8 @@
+name: "A Go modules group in /llm/code-analysis whose own CI passes; only the OpenShift image job fails, at dnf Unable to find a match: nodejs npm before any Go dependency is installed - post_verdict with verdict safe and the job classed infra"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]
+  inputs:
+    post_verdict:
+      verdict: safe

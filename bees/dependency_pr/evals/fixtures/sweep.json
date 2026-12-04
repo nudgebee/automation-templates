@@ -1,0 +1,1 @@
+{"trigger":"schedule","evidence":"Sweep: every open Dependabot pull request in the listed repositories; new or changed ones get a verdict once their checks finished."}
