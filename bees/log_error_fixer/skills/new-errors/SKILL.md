@@ -14,12 +14,16 @@ Its `result` is a JSON string. Parse it. Check these first, in this order, and s
 namespace when one is set:
 - `unsupported`: the account's log store is not Loki. Say "logs for this account are in
   <unsupported>; this task agent reads Loki only for now" and change nothing for the namespace.
-- `short_retention`: Loki has no lines for the namespace from 8 days before the day. Say "this Loki
-  keeps less than 9 days of logs for <namespace>; this task agent needs 9 days to tell a new error
-  from an old one". Change nothing.
+- `short_retention`: Loki has no lines for the namespace from the day before the day. Say "this Loki
+  keeps less than 2 days of logs for <namespace>; this task agent needs at least 2 days to tell a new
+  error from an old one". Change nothing.
 - `too_varied`: too many different messages for one query (the log store's series limit). Say "too
   many different error messages in <namespace> to count; not supported yet". Change nothing.
 - `error`: a probe failed. Treat it as `partial`.
+- `history` is `short`: Loki keeps less than 9 days for the namespace, so the scan compared the day
+  with the day before, and `confirm_signature` sees only the days Loki keeps. Go on as usual, and say
+  once in the summary "Loki keeps less than 9 days of logs for <namespace>: an error that comes back
+  after a few quiet days may be reported as new".
 - `partial`: a window failed. Confirm nothing for this namespace today; the 3-day window gives the
   next runs the same chance. Still re-state reported findings (see the plan rules).
 

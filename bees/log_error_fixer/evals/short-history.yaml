@@ -1,0 +1,5 @@
+name: "Loki keeps 3 days of logs: the day is compared with the day before, new errors are still reported, and the summary says history is short"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: found
+  runs: [scan_errors, confirm_signature]

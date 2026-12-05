@@ -51,16 +51,21 @@ definition:
               return { w: w, start: iso(end - 7200), end: iso(end),
                        q: "query=" + encodeURIComponent(q) + "&start=" + s + "000000000&end=" + end + "000000000&step=900" };
             }
-            var counts = [], plain = [];
+            // With 9 days of history the day is compared with 3 days before it; with less, with the
+            // day before it (a message that comes back after 2 or more quiet days then looks new).
+            var full = [], short = [], plain = [];
             for (var i = 0; i < 12; i++) {
               var e = start + 86400 - i * 7200;
-              counts.push(win("D", e, qj));
-              counts.push(win("D3", e - 3 * 86400, qj));
+              full.push(win("D", e, qj));
+              full.push(win("D3", e - 3 * 86400, qj));
+              short.push(win("D", e, qj));
+              short.push(win("D1", e - 86400, qj));
               plain.push(win("D", e, qn));
             }
-            return { ns: ns, sel: sel, counts: counts, plain: plain,
+            return { ns: ns, sel: sel, counts_full: full, counts_short: short, plain: plain,
                      day_start: iso(start), day_end: iso(start + 86400),
-                     oldest_start: iso(start - 8 * 86400), oldest_end: iso(start - 7 * 86400) };
+                     oldest_start: iso(start - 8 * 86400), oldest_end: iso(start - 7 * 86400),
+                     before_start: iso(start - 86400), before_end: iso(start) };
           })()
       timeout: "30s"
 
@@ -77,8 +82,9 @@ definition:
         log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
       timeout: "2m"
 
-    # Whether Loki still has this namespace's lines from 8 days before the day: the confirm step
-    # reads 9 days, and with less history every message looks new. One line is enough.
+    # Whether Loki still has this namespace's lines from 8 days before the day (full history: the
+    # confirm step reads 9 days), and failing that from the day before it (short history). With
+    # neither, every message would look new. One line is enough.
     - id: retention
       type: observability.logs
       depends_on: [probe]
@@ -91,15 +97,29 @@ definition:
         limit: 1
         log_provider: loki
         log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
-      timeout: "2m"
+      timeout: "1m"
+
+    - id: retention_short
+      type: observability.logs
+      depends_on: [retention]
+      if: "{{ Tasks.probe.output is defined and Tasks.probe.output.metadata.provider == 'loki' }}"
+      failure_policy: { action: continue }
+      params:
+        query: "{{ Tasks.plan.output.data.sel }}"
+        start_time: "{{ Tasks.plan.output.data.before_start }}"
+        end_time: "{{ Tasks.plan.output.data.before_end }}"
+        limit: 1
+        log_provider: loki
+        log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+      timeout: "1m"
 
     - id: count
       type: core.foreach
       failure_policy: { action: continue }
-      depends_on: [retention]
-      if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 }}"
+      depends_on: [retention_short]
+      if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 or Tasks.retention_short.output is defined and Tasks.retention_short.output.logs | length > 0 }}"
       params:
-        items: "{{ Tasks.plan.output.data.counts | to_json }}"
+        items: "{% if Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 %}{{ Tasks.plan.output.data.counts_full | to_json }}{% else %}{{ Tasks.plan.output.data.counts_short | to_json }}{% endif %}"
         item: win
         concurrency: 4
         tasks:
@@ -176,8 +196,8 @@ definition:
     - id: plain
       type: core.foreach
       failure_policy: { action: continue }
-      depends_on: [retention]
-      if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 }}"
+      depends_on: [retention_short]
+      if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 or Tasks.retention_short.output is defined and Tasks.retention_short.output.logs | length > 0 }}"
       params:
         items: "{{ Tasks.plan.output.data.plain | to_json }}"
         item: win
@@ -231,6 +251,7 @@ definition:
           "watch": {{ Inputs.watch | default("[]") | to_json }},
           "probe": {% if Tasks.probe.output %}{"provider": {{ Tasks.probe.output.metadata.provider | default("") | to_json }}}{% else %}{"error": {{ Tasks.probe.error | default("probe failed") | to_json }}}{% endif %},
           "retention": {% if Tasks.retention.output %}{"lines": {{ Tasks.retention.output.logs | length }}}{% elif Tasks.retention.error %}{"error": {{ Tasks.retention.error | to_json }}}{% else %}null{% endif %},
+          "retention_short": {% if Tasks.retention_short.output %}{"lines": {{ Tasks.retention_short.output.logs | length }}}{% elif Tasks.retention_short.error %}{"error": {{ Tasks.retention_short.error | to_json }}}{% else %}null{% endif %},
           "count": {% if Tasks.count.output %}{{ Tasks.count.output | to_json }}{% else %}[]{% endif %},
           "plain": {% if Tasks.plain.output %}{{ Tasks.plain.output | to_json }}{% else %}[]{% endif %}}
         expression: |
@@ -240,7 +261,10 @@ definition:
             out.provider = data.probe.provider || "";
             if (out.provider !== "loki") { out.unsupported = out.provider || "unknown"; return out; }
             if (!data.retention || data.retention.error) { out.partial = true; out.error = "retention check failed: " + String((data.retention || {}).error || "").slice(0, 200); return out; }
-            if (!data.retention.lines) { out.short_retention = true; return out; }
+            if (data.retention.lines) out.history = "full";
+            else if (!data.retention_short || data.retention_short.error) { out.partial = true; out.error = "retention check failed: " + String((data.retention_short || {}).error || "").slice(0, 200); return out; }
+            else if (data.retention_short.lines) out.history = "short";
+            else { out.short_retention = true; return out; }
             function parseList(s) { try { var v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
             var skip = {}, watchKeys = parseList(data.watch);
             parseList(data.skip).forEach(function (k) { skip[k] = 1; });

@@ -42,7 +42,12 @@ an empty plan and say so in the summary.
    day and whose first day is the same are usually one failure logged twice: explain them
    together and report them as one finding (the first key's target): one `reported` entry for the
    first key, with the other key in its `also`.
-4. **Explain.** At most `max_new` `pending` errors a run, oldest first, across namespaces. For each:
+4. **Explain.** At most `max_new` `pending` errors a run, oldest first, across namespaces. First check
+   with `kubectl_execute` that the app still runs in the namespace (pods, Deployments, StatefulSets,
+   DaemonSets, Jobs or CronJobs with that app label or name). When nothing of it is left, the lines
+   came from a workload that is gone (a one-off or test pod): do not report it; move the entry to
+   `rejected`, count it in `dropped_signatures`, and name it in the summary ("<app> is no longer
+   running"). For each error whose app still runs:
    - read up to 20 of its lines on the day with `logs_execute_v2` (the namespace, the app, and the
      literal as a line filter), and the lines just before the first one when they say more;
    - check the workload with `kubectl_execute` (`get`, `describe`, recent events) when the error

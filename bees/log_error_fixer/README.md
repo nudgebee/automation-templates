@@ -8,7 +8,8 @@ become a ticket:
 2. A message logged at least 20 times yesterday and never three days earlier is a candidate. The
    task agent then counts its lines on each of the last 9 days: one that was logged a few days
    earlier too (a job that fails every few days) is not new and is left out.
-3. Works out the cause of each new message: its log lines, the workload's state, and, when you
+3. Skips a message whose app is no longer running (a one-off or test pod), and works out the cause
+   of each other new message: its log lines, the workload's state, and, when you
    list the repository that builds the app, the code where the error is logged. At most 5 new
    messages a run; the rest wait for the next runs.
 4. Lists each new message on its page with what happens, why, the evidence, one proposed fix and
@@ -22,7 +23,8 @@ Spikes in errors that already existed are left to your error-log alerts.
 
 Before installing:
 - Set `namespaces` (at most 2).
-- The account's logs must be in Loki, and Loki must keep at least 9 days of them.
+- The account's logs must be in Loki. With 9 days of logs kept, an error that comes back every few
+  days is told apart from a new one; with 2 to 8 days, it may be reported as new, and the run says so.
 - Optional: a GitHub integration and `repos` pairs, e.g. `payments/checkout=acme/checkout`, for
   fix pull requests.
 
