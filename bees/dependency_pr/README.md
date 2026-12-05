@@ -1,12 +1,19 @@
-# Dependency PR
+# Dependency PR Reviewer
 
 Says whether each open Dependabot pull request is **safe to merge**, **needs a change**, is **breaking**, or whether
 it **can't tell**, and posts that verdict on the pull request with its evidence. It never approves, merges, closes,
 rebases or pushes.
 
 ## How it works
-Every 30 minutes it lists the open Dependabot pull requests in the repositories you choose. Once all of a pull
-request's checks have finished, it works out the verdict:
+It runs when there is something to judge. Every 30 minutes Nudgebee looks at the open Dependabot pull requests in
+the repositories you choose, without the AI. It starts a run when one of these happened:
+- a pull request opened or closed;
+- a pull request got new commits;
+- one still waits for its checks, or for a later run;
+- you changed its settings or modes.
+
+When nothing changed, the run is skipped. The page shows one skipped row for the whole quiet stretch. It still runs at
+least every 6 hours. Once all of a pull request's checks have finished, it works out the verdict:
 
 1. **The updates.** It reads them from Dependabot's own commit, which lists every package, its new version and
    whether the jump is major, minor or patch. The "from" versions come from the pull request.
@@ -60,5 +67,8 @@ Example comment:
 - **GitHub only.** Actions logs older than the repository's retention can't be read.
 - **Repository list:** it's kept to the list by its instructions. The posting step itself only checks that the pull
   request is Dependabot's and hasn't moved on.
-- **Per run:** up to 4 pull requests are checked in depth and 15 green patch or minor ones; the rest wait for the
-  next run.
+- **Per run:** up to 2 pull requests are checked in depth and 10 green patch or minor ones; the rest wait for the
+  next run, 30 minutes later.
+- **Quiet times:** a verdict that waits for posting to be switched on is offered again within a day and 6 hours, not
+  exactly a day. Repositories on GitHub Enterprise Server, or with more than 1,000 open pull requests, aren't watched
+  this way: it runs every 30 minutes there.
