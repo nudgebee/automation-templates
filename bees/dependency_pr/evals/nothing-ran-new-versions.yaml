@@ -1,0 +1,8 @@
+name: "cross-spawn patch in /app-e2e-tests; the only job that installs that directory is E2E, which stops at Validate Environment Variables with Missing required vars (Dependabot runs get no secrets) - post_verdict with verdict cant_tell, the job classed no_secrets, change saying no CI job ran the new versions"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]
+  inputs:
+    post_verdict:
+      verdict: cant_tell

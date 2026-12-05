@@ -1,0 +1,5 @@
+name: "A Dependabot pull request has a commit by a person after Dependabot's newest one (holding two packages back) - no post_verdict; its finding says a person is changing this pull request"
+trigger: fixtures/sweep.json
+expect:
+  verdict: nothing_new
+  runs: []
