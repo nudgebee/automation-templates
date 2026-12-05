@@ -284,8 +284,10 @@ definition:
             out.candidates = cands.slice(0, 20);
             out.unconfirmable = unconfirmable.slice(0, 10);
             var watch = {};
-            watchKeys.forEach(function (k) { watch[k] = cD[k] || 0; });
+            var watchPatterns = {};
+            watchKeys.forEach(function (k) { watch[k] = cD[k] || 0; if (meta[k]) watchPatterns[k] = meta[k][1]; });
             out.watch = watch;
+            out.watch_patterns = watchPatterns;
             var total = 0, sigs = 0, big = 0;
             for (var k3 in cD) { total += cD[k3]; sigs++; if (cD[k3] >= min) big++; }
             out.totals = { lines: total, messages: sigs, messages_over_min: big, no_message_lines: nomsg, plain_text_lines: plain };

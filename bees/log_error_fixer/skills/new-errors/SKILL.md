@@ -30,7 +30,8 @@ Otherwise:
   were cut.
 - `unconfirmable`: candidates with no searchable literal. List how many in the summary; never a
   finding.
-- `watch`: today's count for each key you passed in `watch`.
+- `watch`: today's count for each key you passed in `watch`; `watch_patterns`: the pattern of each of
+  those keys that was logged on the day.
 - `totals.plain_text_lines`: error lines per app that are not JSON. They cannot be split into
   messages: mention apps with more than `min_count` in the summary, once.
 

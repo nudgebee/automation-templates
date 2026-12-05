@@ -20,6 +20,9 @@ different target is a different finding.
 ```
 New since <first_seen>: <today> lines yesterday in <namespace>/<app>. Pattern: <pattern, first 120 characters>.<PR: <url> (<status>).>
 ```
+Take the pattern from this run's scan: the candidate's `pattern`, or `watch_patterns[key]` when you
+re-state an error. When the scan has no pattern for it (it was not logged yesterday), write
+`Not logged yesterday.` in its place. Never write a pattern from memory.
 
 **`severity`:** `critical` when the app logs it more than 1,000 times a day or the cause stops
 requests from being served; else `warning`. **`value`:** yesterday's count. **`unit`:** `errors`.
