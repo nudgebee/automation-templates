@@ -1,7 +1,7 @@
 schema: bee/v1
 name: image_cve_fix                     # canonical: snake_case, fixed forever
 display_name: Image CVE Fix
-version: 1.6.0
+version: 1.6.2
 description: Brings down fixable Critical and High CVEs on the images running in the namespaces you choose. For each image it finds the cheapest fix that works, scans a newer version before asking to upgrade, opens the pull request, and proves the result on the running image.
 author: { name: Nudgebee }
 
@@ -81,6 +81,14 @@ findings:
     fixable_high: { kind: gauge, unit: cves }
     cves_fixed: { kind: events, unit: cves }
     prs_opened: { kind: events, unit: prs }
+  # The one number this task agent owns, against the target its installer sets: the fixable Critical and High
+  # CVEs its latest scheduled run counted across all images, from the platform's scan data. Lower is better.
+  outcome:
+    label: Fixable Critical and High CVEs
+    metrics: [fixable_critical, fixable_high]
+    target: all
+    period: week
+    direction: down
 
 memory:
   plan_field: plan
