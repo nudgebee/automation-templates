@@ -50,6 +50,9 @@ value, or the dependency to restore), what it changes, and **How to confirm it i
 
 Never put secrets, tokens, customer data or full log dumps in a finding, note or goal.
 
+Quote error text and log lines in backticks (`rbmq: consumer not running`), never in single quotes:
+the page masks single-quoted text in a finding or note as `'?'`.
+
 ## The `open_fix_pr` goal
 The code agent reads only the goal and the repository, so give it everything it needs:
 ```

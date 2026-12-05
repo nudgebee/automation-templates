@@ -85,7 +85,7 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
 ```json
 {"summary": "payments: 2 new errors (1 fix pull request opened), 1 still waiting; web: nothing new",
  "stage": "found", "verdict": "found",
- "evidence": [{"claim": "checkout logs 'failed to reach payments-db' since 2026-12-03 (0 lines before, 412 yesterday)", "source": "confirm_signature payments/checkout 3f2a9c1b"}],
+ "evidence": [{"claim": "checkout logs `failed to reach payments-db` since 2026-12-03 (0 lines before, 412 yesterday)", "source": "confirm_signature payments/checkout 3f2a9c1b"}],
  "checked": [...], "findings": [...], "notes": [...], "metrics": [...], "plan": {...}}
 ```
 `stage`: `no_scope` without namespaces; `unsupported` when no namespace could be read (not Loki,
