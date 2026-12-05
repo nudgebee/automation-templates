@@ -1,4 +1,4 @@
-# Dependency PR
+# Dependency PR Reviewer
 
 Says whether each open Dependabot pull request is **safe to merge**, **needs a change**, is **breaking**, or whether
 it **can't tell**, and posts that verdict on the pull request with its evidence. It never approves, merges, closes,
@@ -60,5 +60,5 @@ Example comment:
 - **GitHub only.** Actions logs older than the repository's retention can't be read.
 - **Repository list:** it's kept to the list by its instructions. The posting step itself only checks that the pull
   request is Dependabot's and hasn't moved on.
-- **Per run:** up to 4 pull requests are checked in depth and 15 green patch or minor ones; the rest wait for the
-  next run.
+- **Per run:** up to 2 pull requests are checked in depth and 10 green patch or minor ones; the rest wait for the
+  next run, 30 minutes later.

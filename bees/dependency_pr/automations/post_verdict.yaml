@@ -9,7 +9,7 @@ summary: Post the verdict on one Dependabot pull request.
 slug: dependency_pr__post_verdict
 name: "Post the verdict on a Dependabot pull request"
 description: "Checks the pull request is Dependabot's and still at the judged commit, then posts one comment: the verdict, each update with its release notes and where the code uses it, each CI job and what failed it, and whether tests were verified."
-version: 1.0.0
+version: 1.1.0
 definition:
   version: "v1"
   inputs:
@@ -17,8 +17,9 @@ definition:
     - { id: pr_number, type: number, required: true, description: "The pull request's number" }
     - { id: head_sha, type: string, required: true, description: "The head commit the verdict is about; nothing is posted if the pull request has moved on" }
     - { id: verdict, type: string, required: true, description: "safe, needs_change, breaking or cant_tell" }
-    - { id: updates, type: array, required: true, description: "Dependabot's updates sorted by name: [{name, from, to, type (major/minor/patch), notes_url, uses (path:line list, at most 5)}]" }
-    - { id: jobs, type: array, required: false, default: [], description: "Each failing or skipped-for-secrets job: [{job, class (caused/matched/no_secrets/infra/tests/unknown), error (first error line), link}]" }
+    # An array input reaches the agent as an array of strings, so each item is one JSON object as a string.
+    - { id: updates, type: array, required: true, description: "Dependabot's updates sorted by name, each one JSON object as a string: {name, from, to, type (major/minor/patch), notes_url, uses (path:line list, at most 5)}" }
+    - { id: jobs, type: array, required: false, default: [], description: "Each failing or skipped-for-secrets job, one JSON object as a string: {job, class (caused/matched/no_secrets/infra/tests/unknown), error (first error line), link}" }
     - { id: tests, type: string, required: false, default: "", description: "Test status: verified, or not verified and why (one sentence)" }
     - { id: change, type: string, required: false, default: "", description: "What to change, or why it can't tell (at most 400 characters)" }
     - { id: supersedes, type: string, required: false, default: "", description: "The verdict this one replaces, for older versions, when there was one" }
@@ -52,13 +53,15 @@ definition:
 
           | Package | From | To | Update | Release notes | Used at |
           |---|---|---|---|---|---|
-          {%- for u in Inputs.updates %}
+          {%- for raw in Inputs.updates %}
+          {%- set u = (raw | from_json) if raw is string else raw %}
           | `{{ u.name | regex_replace('[`|\\s]', '') }}` | `{{ (u.from or '?') | regex_replace('[`|\\s]', '') }}` | `{{ u.to | regex_replace('[`|\\s]', '') }}` | {{ u.type | regex_replace('[^a-z]', '') }} | {% if (u.notes_url or '') | regex_search(links) %}[notes]({{ u.notes_url }}){% else %}–{% endif %} | {% for p in (u.uses or [])[:5] %}`{{ p | regex_replace('[`|\\s]', '') }}`{% if not loop.last %}, {% endif %}{% endfor %}{% if not u.uses %}–{% endif %} |
           {%- endfor %}
           {%- if Inputs.jobs %}
 
           **CI**
-          {%- for j in Inputs.jobs %}
+          {%- for raw in Inputs.jobs %}
+          {%- set j = (raw | from_json) if raw is string else raw %}
           - {{ j.job | regex_replace('[<>`|@\\[\\]]', '') | truncate(80) }}: {% if j.class == 'caused' %}fails because of this update{% elif j.class == 'matched' %}fails the same way on the base branch, so not because of this update{% elif j.class == 'no_secrets' %}can't run on Dependabot pull requests (no secrets), so it didn't run the new versions{% elif j.class == 'infra' %}failed before any dependency was installed, so not because of this update{% elif j.class == 'tests' %}tests fail, and there's no base-branch run to compare{% else %}failed, and its log doesn't say why{% endif %}{% if j.error %}: `{{ j.error | regex_replace('[`\\r\\n]', ' ') | truncate(200) }}`{% endif %}{% if (j.link or '') | regex_search(links) %} ([log]({{ j.link }})){% endif %}
           {%- endfor %}
           {%- endif %}
@@ -71,8 +74,8 @@ definition:
           _This replaces my earlier verdict ({{ Inputs.supersedes | regex_replace('[^A-Za-z_ ]', '') | truncate(40) }}) on older versions of these updates._
           {%- endif %}
 
-          <sub>Checked by the Nudgebee Dependency PR task agent from CI logs, release notes and code search. It never approves or merges.</sub>
-          <!-- nudgebee-dependency-pr v1 head={{ Inputs.head_sha | regex_replace('[^0-9a-f]', '') }} verdict={{ v | regex_replace('[^a-z_]', '') }} updates={% for u in Inputs.updates %}{{ u.name | regex_replace('[^A-Za-z0-9@/._+~-]', '') | regex_replace('-{2,}', '-') }}={{ u.to | regex_replace('[^A-Za-z0-9._+~-]', '') | regex_replace('-{2,}', '-') }}{% if not loop.last %},{% endif %}{% endfor %} -->
+          <sub>Checked by the Nudgebee Dependency PR Reviewer task agent from CI logs, release notes and code search. It never approves or merges.</sub>
+          <!-- nudgebee-dependency-pr v1 head={{ Inputs.head_sha | regex_replace('[^0-9a-f]', '') }} verdict={{ v | regex_replace('[^a-z_]', '') }} updates={% for raw in Inputs.updates %}{% set u = (raw | from_json) if raw is string else raw %}{{ u.name | regex_replace('[^A-Za-z0-9@/._+~-]', '') | regex_replace('-{2,}', '-') }}={{ u.to | regex_replace('[^A-Za-z0-9._+~-]', '') | regex_replace('-{2,}', '-') }}{% if not loop.last %},{% endif %}{% endfor %} -->
   # A step skipped by its "if" has no output, so each value checks that the step ran before reading it.
   output:
     posted: "{{ 'post' in Tasks and Tasks['post'].output is defined and Tasks['post'].output is not none }}"
