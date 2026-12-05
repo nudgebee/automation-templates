@@ -1,12 +1,15 @@
 # Asks each person the three standup questions one at a time in a Slack DM, each waiting for the
 # answer before the next, and posts the person's update to the standup channel as soon as they
 # finish. Built on notifications.ask: nobody answering is a value (timed_out), never a failure, so
-# one person not answering holds up nobody else. Change tier (it sends messages outside the run).
+# one person not answering holds up nobody else. A question that can't be sent (a wrong member ID,
+# the app blocked) doesn't fail the run either: that person's done_status is not_delivered, with
+# the reason in `error`, and everyone else's answers are kept. Change tier (it sends messages
+# outside the run).
 summary: Ask each person the standup questions one at a time and post their update.
 slug: daily_standup__ask_all
 name: "Ask the standup questions"
 description: "DMs each person the three standup questions one by one, waiting for each answer, and posts their update to the channel when they finish."
-version: 1.0.5
+version: 1.0.6
 definition:
   version: "v1"
   inputs:
@@ -32,43 +35,56 @@ definition:
               user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
               question: "Hi <@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}>! :wave: It's time for *Daily Standup* in {{ Inputs.channel_label }}. Please share what you've been working on.\n\n*What have you done since {{ Inputs.since }}?*{% set prev = LoopItem.person | regex_replace('^[^§]*§§', '') %}{% if prev %}\nIn your previous report, you mentioned:\n>{{ prev | replace('\n', '\n>') }}{% endif %}\n\n_Out of office? Answer \"ooo until <date>\"._"
               timeout: "13h"
+            failure_policy: { action: continue }
           # Today's plan, unless they didn't answer or are out of office.
           - id: q2
             type: notifications.ask
             depends_on: [q1]
-            if: "{{ Tasks['q1'].output.status == 'answered' and 'ooo' not in (Tasks['q1'].output.answer | lower) }}"
+            # `not error` first: a failed q1 has no output, and reading it would fail this condition.
+            if: "{{ not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' and 'ooo' not in (Tasks['q1'].output.answer | lower) }}"
             params:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
               question: "*What will you do today?*"
               timeout: "15m"
-          # Blockers. Asked even when the plan question went unanswered.
+            failure_policy: { action: continue }
+          # Blockers. Asked even when the plan question went unanswered, but not when the first
+          # question couldn't be sent.
           - id: q3
             type: notifications.ask
             depends_on: [q2]
+            if: "{{ not Tasks['q1'].error }}"
             params:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
               question: "*Anything blocking your progress?*"
               timeout: "15m"
+            failure_policy: { action: continue }
+          # Posted only for someone who answered: nothing to post when the questions never reached
+          # them or they didn't answer.
           - id: update
             type: notifications.im
             depends_on: [q3]
+            if: "{{ not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' }}"
+            failure_policy: { action: continue }
             params:
               provider: slack
               channel: "{{ Inputs.channel }}"
               # One coloured block: Slack folds a long one behind "Show more".
               style: attachment
               color: "#2EB67D"
-              message: "<@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}> posted an update for *Daily Standup*\n\n*What have you done since {{ Inputs.since }}?*\n{{ Tasks['q1'].output.answer }}\n\n*What will you do today?*\n{% if Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n*Anything blocking your progress?*\n{% if Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}"
+              message: "<@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}> posted an update for *Daily Standup*\n\n*What have you done since {{ Inputs.since }}?*\n{{ Tasks['q1'].output.answer }}\n\n*What will you do today?*\n{% if Tasks['q2'].status == 'COMPLETED' and Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n*Anything blocking your progress?*\n{% if Tasks['q3'].status == 'COMPLETED' and Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}"
         output:
           slack_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
-          done_status: "{{ Tasks['q1'].output.status | default('skipped') }}"
+          # answered, timed_out, or not_delivered when the first question couldn't be sent.
+          done_status: "{% if Tasks['q1'].error %}not_delivered{% else %}{{ Tasks['q1'].output.status | default('skipped') }}{% endif %}"
+          error: "{{ Tasks['q1'].error | default('') }}"
           done: "{{ Tasks['q1'].output.answer | default('') }}"
           plan_status: "{{ Tasks['q2'].output.status | default('skipped') }}"
           plan: "{{ Tasks['q2'].output.answer | default('') }}"
           blocker_status: "{{ Tasks['q3'].output.status | default('skipped') }}"
           blocker: "{{ Tasks['q3'].output.answer | default('') }}"
           # The whole update as Markdown, for the task agent to point its finding at word for word.
-          update: "**What have you done since {{ Inputs.since }}?**\n{% if Tasks['q1'].output.status == 'answered' %}{{ Tasks['q1'].output.answer }}{% else %}—{% endif %}\n\n**What will you do today?**\n{% if Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n**Anything blocking your progress?**\n{% if Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}"
+          # A skipped or failed step has no output, so each read checks the step's status first.
+          update: "**What have you done since {{ Inputs.since }}?**\n{% if not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}{{ Tasks['q1'].output.answer }}{% else %}—{% endif %}\n\n**What will you do today?**\n{% if Tasks['q2'].status == 'COMPLETED' and Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n**Anything blocking your progress?**\n{% if Tasks['q3'].status == 'COMPLETED' and Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}"
   timeout: "10m"

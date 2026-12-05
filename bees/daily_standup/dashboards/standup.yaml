@@ -41,7 +41,7 @@ definition:
             limit: 300
     - id: 9
       title: Not replying
-      description: People who haven't replied for the set number of working days in a row.
+      description: People who haven't replied for the set number of working days in a row, and people the questions couldn't reach (check their Slack member ID).
       type: table
       datasource: nudgebee
       grid_pos: { x: 6, y: 14, w: 6, h: 8 }
@@ -54,7 +54,7 @@ definition:
           query:
             table: bee_findings_v2
             columns: [{ name: day }, { name: target }, { name: title }]
-            where: { _and: [ { _binary: { check: { _eq: no_reply } } }, { _binary: { result: { _eq: finding } } } ] }
+            where: { _and: [ { _binary: { check: { _in: [no_reply, not_delivered] } } }, { _binary: { result: { _eq: finding } } } ] }
             order_by: [{ column: day, order: desc }]
             limit: 100
     - id: 1

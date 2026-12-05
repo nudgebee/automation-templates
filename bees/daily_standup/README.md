@@ -23,6 +23,12 @@ of office** setting. Out-of-office days are not counted as missed, and the perso
 **Not replying:** after **Flag after missed days** working days in a row without a reply, the person is
 flagged on the task agent's page.
 
+**Not delivered:** if a person's question can't be sent (a wrong Slack member ID, say), that day isn't counted
+as missed. They're listed with the reason under **Not replying** so an admin can fix the setting.
+
+**Asking again:** run the task agent by hand and ask it to ask someone again ("ask alice again"). The 23:45
+close reads every run of that day, so an answer to the second ask counts.
+
 The **Daily standup** dashboard shows every update word for word (latest first), each person's attendance
 (days asked, days replied, and days out of office), the people not replying, open
 blockers, and weekly summaries. Long updates in the channel fold behind "Show more".

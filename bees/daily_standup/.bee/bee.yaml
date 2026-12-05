@@ -1,7 +1,7 @@
 schema: bee/v1
 name: daily_standup                      # canonical: snake_case, fixed forever
 display_name: Daily Standup
-version: 0.7.1
+version: 0.7.2
 description: Runs the team's daily standup over Slack direct messages. Every working morning at 10:00 IST it asks each person the standup questions one at a time and posts their update to the standup channel as soon as they finish; after the 23:00 deadline it records each person's update, blockers and attendance on the task agent's dashboard. People can mark themselves out of office, and a weekly summary per person comes on the last working day of the week.
 author: { name: Nudgebee }
 
@@ -43,7 +43,7 @@ output:                                  # summary, evidence and runs are built 
       type: object
       properties:
         target: { type: string }
-        check: { type: string, enum: [done, blocker, no_reply, weekly_summary] }
+        check: { type: string, enum: [done, blocker, no_reply, not_delivered, weekly_summary] }
       required: [target, check]
   findings:
     type: array
@@ -51,7 +51,7 @@ output:                                  # summary, evidence and runs are built 
       type: object
       properties:
         target: { type: string }
-        check: { type: string, enum: [done, blocker, no_reply, weekly_summary] }
+        check: { type: string, enum: [done, blocker, no_reply, not_delivered, weekly_summary] }
         severity: { enum: [info, warning] }
         title: { type: string }
         detail: { type: string }
@@ -96,7 +96,7 @@ findings:
   units: [replies, blockers, days]
   metrics_field: metrics
   metrics:
-    asked: { kind: events, unit: days }        # 1 on each working day a person was asked (not out of office)
+    asked: { kind: events, unit: days }        # 1 on each working day a person was asked (not out of office, question delivered)
     replied: { kind: events, unit: days }      # 1 on each such day they replied
     ooo: { kind: events, unit: days }          # 1 on each working day they were out of office
     blockers_open: { kind: gauge, unit: blockers }
