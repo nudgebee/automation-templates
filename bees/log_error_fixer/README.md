@@ -1,0 +1,30 @@
+# Log Error Fixer
+
+Finds the error messages that started appearing in your logs, and writes each one up, ready to
+become a ticket:
+
+1. Once a day, counts yesterday's error log lines in the namespaces you choose, per app and per
+   message. A message is the same once ids, numbers, timestamps and addresses are taken out.
+2. A message logged at least 20 times yesterday and never three days earlier is a candidate. The
+   task agent then counts its lines on each of the last 9 days: one that was logged a few days
+   earlier too (a job that fails every few days) is not new and is left out.
+3. Works out the cause of each new message: its log lines, the workload's state, and, when you
+   list the repository that builds the app, the code where the error is logged. At most 5 new
+   messages a run; the rest wait for the next runs.
+4. Lists each new message on its page with what happens, why, the evidence, one proposed fix and
+   how to confirm it is fixed. **Create ticket** on a finding opens the ticket with that text.
+5. With a repository listed for the app and the cause in its code, asks the code agent for a fix
+   pull request (at most 2 a day; it never merges, never changes CI configuration, and never
+   reopens a pull request a person closed).
+6. Keeps each finding while its message is still logged, and clears it after 3 quiet days.
+
+Spikes in errors that already existed are left to your error-log alerts.
+
+Before installing:
+- Set `namespaces` (at most 2).
+- The account's logs must be in Loki, and Loki must keep at least 9 days of them.
+- Optional: a GitHub integration and `repos` pairs, e.g. `payments/checkout=acme/checkout`, for
+  fix pull requests.
+
+Limits in this version: Loki only; error lines must be JSON with a `msg` or `message` field (plain
+text error lines are counted per app and listed, not split into messages).

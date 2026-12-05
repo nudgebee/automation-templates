@@ -1,0 +1,299 @@
+# Counts one namespace's error messages on one day and on the day three days earlier, and picks the
+# messages that look new. Read tier (it only reads logs), so it runs without asking.
+#
+# How: Loki only in v1. A probe answers which log store serves the account, and a second probe whether
+# that store still has the namespace's lines from 8 days before the day (the confirm step reads 9 days).
+# Then 24 two-hour windows (12 for the day, 12 for three days earlier) each run one count query,
+# grouped by app and by the JSON msg/message field. Every count range is a whole 15-minute block
+# with step=900: a range that crosses a block over-counts on a Loki that splits queries.
+# Each window's rows are reduced to (key, app, pattern, count): the pattern is the message with ids,
+# numbers, timestamps and addresses replaced by placeholders, and the key is an FNV-32 hash of app and
+# pattern. A failed window, or one that cannot be read, marks the result partial; the task agent then
+# confirms nothing for that namespace that day.
+summary: Count a namespace's error messages on a day and three days earlier, and list the ones that look new.
+slug: log_error_fixer__scan_errors
+name: "Scan namespace error messages"
+description: "Counts the namespace's error log lines per app and message for one day and for the day three days earlier, and returns the messages seen at least min_count times on the day and never three days earlier. Loki only. Makes no change."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: namespace, type: string, required: true, description: "Kubernetes namespace whose logs are read" }
+    - { id: day, type: string, required: true, description: "The UTC day to scan, as YYYY-MM-DD (normally yesterday)" }
+    - { id: log_store, type: string, required: false, default: "auto", description: "auto uses the account's log store; loki forces Loki" }
+    - { id: min_count, type: number, required: false, default: 20, description: "Lines a message needs on the day to be a candidate" }
+    - { id: skip, type: string, required: false, default: "[]", description: "JSON list of keys never to return as candidates (pending, reported, rejected)" }
+    - { id: watch, type: string, required: false, default: "[]", description: "JSON list of keys whose count on the day is wanted" }
+  triggers:
+    - type: manual
+  tasks:
+    # The 24 windows and their count queries, built once. The namespace is checked here, so it can
+    # never change the query.
+    - id: plan
+      type: data.transform
+      params:
+        scriptType: javascript
+        input: '{"ns": {{ Inputs.namespace | to_json }}, "day": {{ Inputs.day | to_json }}}'
+        expression: |
+          (function () {
+            var ns = String(data.ns || "").trim();
+            if (!/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/.test(ns)) throw new Error("namespace must be a Kubernetes namespace name");
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data.day))) throw new Error("day must be YYYY-MM-DD");
+            var start = Date.parse(data.day + "T00:00:00Z") / 1000;
+            if (isNaN(start)) throw new Error("day must be YYYY-MM-DD");
+            var F = '"level": ?"(?i:error|fatal|panic|critical)"|"levelname": ?"(ERROR|CRITICAL)"|level=(error|fatal)|panic:|fatal error:|Traceback \\(most recent';
+            var sel = '{namespace="' + ns + '"}';
+            var qj = 'sum by (app, msg, message) (count_over_time(' + sel + ' |~ `' + F + '` | json msg="msg", message="message" | __error__="" [15m]))';
+            var qn = 'sum by (app) (count_over_time(' + sel + ' |~ `' + F + '` !~ `^\\s*\\{` [15m]))';
+            function iso(t) { return new Date(t * 1000).toISOString().replace(".000Z", "Z"); }
+            function win(w, end, q) {
+              var s = end - 7200 + 900;
+              return { w: w, start: iso(end - 7200), end: iso(end),
+                       q: "query=" + encodeURIComponent(q) + "&start=" + s + "000000000&end=" + end + "000000000&step=900" };
+            }
+            var counts = [], plain = [];
+            for (var i = 0; i < 12; i++) {
+              var e = start + 86400 - i * 7200;
+              counts.push(win("D", e, qj));
+              counts.push(win("D3", e - 3 * 86400, qj));
+              plain.push(win("D", e, qn));
+            }
+            return { ns: ns, sel: sel, counts: counts, plain: plain,
+                     day_start: iso(start), day_end: iso(start + 86400),
+                     oldest_start: iso(start - 8 * 86400), oldest_end: iso(start - 7 * 86400) };
+          })()
+      timeout: "30s"
+
+    # Which log store answers for this account. v1 reads Loki only.
+    - id: probe
+      type: observability.logs
+      depends_on: [plan]
+      failure_policy: { action: continue }
+      params:
+        query: "{{ Tasks.plan.output.data.sel }}"
+        duration: "5m"
+        limit: 1
+        log_provider: "{{ 'loki' if Inputs.log_store == 'loki' else '' }}"
+        log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+      timeout: "2m"
+
+    # Whether Loki still has this namespace's lines from 8 days before the day: the confirm step
+    # reads 9 days, and with less history every message looks new. One line is enough.
+    - id: retention
+      type: observability.logs
+      depends_on: [probe]
+      if: "{{ Tasks.probe.output is defined and Tasks.probe.output.metadata.provider == 'loki' }}"
+      failure_policy: { action: continue }
+      params:
+        query: "{{ Tasks.plan.output.data.sel }}"
+        start_time: "{{ Tasks.plan.output.data.oldest_start }}"
+        end_time: "{{ Tasks.plan.output.data.oldest_end }}"
+        limit: 1
+        log_provider: loki
+        log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+      timeout: "2m"
+
+    - id: count
+      type: core.foreach
+      failure_policy: { action: continue }
+      depends_on: [retention]
+      if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 }}"
+      params:
+        items: "{{ Tasks.plan.output.data.counts | to_json }}"
+        item: win
+        concurrency: 4
+        tasks:
+          - id: read
+            type: observability.logs
+            failure_policy: { action: continue }
+            params:
+              query: "{{ LoopItem.win.q }}"
+              start_time: "{{ LoopItem.win.start }}"
+              end_time: "{{ LoopItem.win.end }}"
+              limit: 5000
+              log_provider: loki
+              log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+            timeout: "90s"
+          - id: reduce
+            type: data.transform
+            depends_on: [read]
+            failure_policy: { action: continue }
+            params:
+              scriptType: javascript
+              input: '{"w": "{{ LoopItem.win.w }}", "st": "{{ Tasks.read.status }}", "err": {{ Tasks.read.error | default("") | to_json }}, "o": {% if Tasks.read.output %}{{ Tasks.read.output | to_json }}{% else %}null{% endif %}}'
+              expression: |
+                (function () {
+                  // A read that completed with no rows (no error lines in the window) answers
+                  // logs: null; only a read that did not complete is a failed window.
+                  if (data.st !== "COMPLETED" || !data.o) {
+                    var err = String(data.err || "");
+                    return { w: data.w, failed: 1, too_varied: /maximum of series/.test(err) ? 1 : 0, err: err.slice(0, 200) };
+                  }
+                  var NORM = [
+                    [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>"],
+                    [/\b[0-9a-f]{16,}\b/gi, "<hex>"],
+                    // Pod names: Kubernetes hash suffixes use consonants and digits only.
+                    [/\b[a-z0-9]+(-[a-z0-9]+)*-[bcdfghjklmnpqrstvwxz2456789]{8,10}-[bcdfghjklmnpqrstvwxz2456789]{5}\b/g, "<pod>"],
+                    // Short ids: 6 to 15 hex characters with at least one digit and one letter.
+                    [/\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{6,15}\b/gi, "<hex>"],
+                    [/\b\d{4}-\d{2}-\d{2}[T ][\d:.,]+Z?/g, "<ts>"],
+                    [/\b(\d{1,3}\.){3}\d{1,3}(:\d+)?\b/g, "<ip>"],
+                    [/\b\d+(\.\d+)?(ms|s|m|h)?\b/g, "<n>"],
+                    [/'[^']{20,}'|"[^"]{20,}"/g, "<str>"],
+                    [/\[[^\]]{1,80}\/[^\]]{1,80}\]/g, "[<ns/name>]"]
+                  ];
+                  function norm(s) {
+                    s = String(s || "").trim();
+                    for (var i = 0; i < NORM.length; i++) s = s.replace(NORM[i][0], NORM[i][1]);
+                    return s.replace(/\s+/g, " ").slice(0, 160);
+                  }
+                  function fnv(s) {
+                    var h = 0x811c9dc5;
+                    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+                    return ("0000000" + h.toString(16)).slice(-8);
+                  }
+                  var by = {}, nomsg = {};
+                  var rows = data.o.logs || [];
+                  for (var i = 0; i < rows.length; i++) {
+                    var L = rows[i].labels || {}, n = Number(rows[i].message) || 0, app = L.app || "";
+                    var raw = L.msg || L.message || "";
+                    if (!raw) { nomsg[app] = (nomsg[app] || 0) + n; continue; }
+                    var p = norm(raw), k = fnv(app + "|" + p);
+                    if (!by[k]) by[k] = data.w === "D" ? [k, app, p, 0] : [k, 0];
+                    by[k][by[k].length - 1] += n;
+                  }
+                  var r = [];
+                  for (var k2 in by) r.push(by[k2]);
+                  return { w: data.w, failed: 0, r: r, nomsg: nomsg };
+                })()
+            timeout: "30s"
+        output:
+          rows: "{% if Tasks.reduce.output %}{{ Tasks.reduce.output.data | to_json }}{% else %}{\"w\": \"{{ LoopItem.win.w }}\", \"failed\": 1}{% endif %}"
+      timeout: "12m"
+
+    # Error lines that are not JSON, per app, on the day: v1 cannot turn them into messages, so the
+    # task agent only lists them.
+    - id: plain
+      type: core.foreach
+      failure_policy: { action: continue }
+      depends_on: [retention]
+      if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 }}"
+      params:
+        items: "{{ Tasks.plan.output.data.plain | to_json }}"
+        item: win
+        concurrency: 4
+        tasks:
+          - id: read
+            type: observability.logs
+            failure_policy: { action: continue }
+            params:
+              query: "{{ LoopItem.win.q }}"
+              start_time: "{{ LoopItem.win.start }}"
+              end_time: "{{ LoopItem.win.end }}"
+              limit: 5000
+              log_provider: loki
+              log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+            timeout: "90s"
+          - id: reduce
+            type: data.transform
+            depends_on: [read]
+            failure_policy: { action: continue }
+            params:
+              scriptType: javascript
+              input: '{"st": "{{ Tasks.read.status }}", "o": {% if Tasks.read.output %}{{ Tasks.read.output | to_json }}{% else %}null{% endif %}}'
+              expression: |
+                (function () {
+                  if (data.st !== "COMPLETED" || !data.o) return { failed: 1 };
+                  var a = {}, rows = data.o.logs || [];
+                  for (var i = 0; i < rows.length; i++) {
+                    var row = rows[i], app = (row.labels || {}).app || "";
+                    a[app] = (a[app] || 0) + (Number(row.message) || 0);
+                  }
+                  return { failed: 0, a: a };
+                })()
+            timeout: "30s"
+        output:
+          rows: "{% if Tasks.reduce.output %}{{ Tasks.reduce.output.data | to_json }}{% else %}{\"failed\": 1}{% endif %}"
+      timeout: "6m"
+
+    - id: decide
+      type: data.transform
+      depends_on: [count, plain]
+      # count and plain are skipped when the store is not Loki or keeps too little history; an if:
+      # lets this step run after a skipped one, so the answer always says why.
+      if: "{{ Tasks.plan.output is defined }}"
+      params:
+        scriptType: javascript
+        input: >-
+          {"day": {{ Inputs.day | to_json }},
+          "min": {{ Inputs.min_count | default(20) | to_json }},
+          "skip": {{ Inputs.skip | default("[]") | to_json }},
+          "watch": {{ Inputs.watch | default("[]") | to_json }},
+          "probe": {% if Tasks.probe.output %}{"provider": {{ Tasks.probe.output.metadata.provider | default("") | to_json }}}{% else %}{"error": {{ Tasks.probe.error | default("probe failed") | to_json }}}{% endif %},
+          "retention": {% if Tasks.retention.output %}{"lines": {{ Tasks.retention.output.logs | length }}}{% elif Tasks.retention.error %}{"error": {{ Tasks.retention.error | to_json }}}{% else %}null{% endif %},
+          "count": {% if Tasks.count.output %}{{ Tasks.count.output | to_json }}{% else %}[]{% endif %},
+          "plain": {% if Tasks.plain.output %}{{ Tasks.plain.output | to_json }}{% else %}[]{% endif %}}
+        expression: |
+          (function () {
+            var out = { day: data.day, partial: false };
+            if (!data.probe || data.probe.error) { out.partial = true; out.error = "log store probe failed: " + String((data.probe || {}).error || "").slice(0, 200); return out; }
+            out.provider = data.probe.provider || "";
+            if (out.provider !== "loki") { out.unsupported = out.provider || "unknown"; return out; }
+            if (!data.retention || data.retention.error) { out.partial = true; out.error = "retention check failed: " + String((data.retention || {}).error || "").slice(0, 200); return out; }
+            if (!data.retention.lines) { out.short_retention = true; return out; }
+            function parseList(s) { try { var v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+            var skip = {}, watchKeys = parseList(data.watch);
+            parseList(data.skip).forEach(function (k) { skip[k] = 1; });
+            var cD = {}, c3 = {}, meta = {}, nomsg = {}, windows = 0, failed = 0;
+            (data.count || []).forEach(function (it) {
+              var r;
+              try { r = JSON.parse(it.rows); } catch (e) { r = { failed: 1 }; }
+              windows++;
+              if (r.too_varied) out.too_varied = true;
+              if (r.failed) { failed++; return; }
+              (r.r || []).forEach(function (x) {
+                if (r.w === "D") { cD[x[0]] = (cD[x[0]] || 0) + x[3]; if (!meta[x[0]]) meta[x[0]] = [x[1], x[2]]; }
+                else c3[x[0]] = (c3[x[0]] || 0) + x[1];
+              });
+              if (r.w === "D") for (var a in (r.nomsg || {})) nomsg[a] = (nomsg[a] || 0) + r.nomsg[a];
+            });
+            if (out.too_varied) return out;
+            if (windows !== 24 || failed > 0) { out.partial = true; out.failed_windows = failed + (24 - windows); }
+            var plain = {};
+            (data.plain || []).forEach(function (it) {
+              var r; try { r = JSON.parse(it.rows); } catch (e) { r = { failed: 1 }; }
+              for (var a in (r.a || {})) plain[a] = (plain[a] || 0) + r.a[a];
+            });
+            function literal(p) {
+              // Never take a literal from a token with a digit (it may be an id the normaliser missed),
+              // a quote, a backslash or a backtick (confirm_signature rejects backticks).
+              var parts = p.split(/<[a-z\/]+>|["'\\`]|\S*\d\S*/), best = "";
+              for (var i = 0; i < parts.length; i++) { var t = parts[i].trim(); if (t.length > best.length) best = t; }
+              return best.length >= 12 ? best.slice(0, 48).trim() : "";
+            }
+            var cands = [], unconfirmable = [], min = Number(data.min) || 20;
+            for (var k in cD) {
+              if (cD[k] < min || c3[k] || skip[k]) continue;
+              var lit = literal(meta[k][1]);
+              var row = { key: k, app: meta[k][0], pattern: meta[k][1], literal: lit, today: cD[k] };
+              // confirm_signature needs an app label value; without one the message cannot be confirmed.
+              if (lit && /^[A-Za-z0-9._\/-]{1,128}$/.test(meta[k][0])) cands.push(row); else unconfirmable.push({ key: k, app: meta[k][0], pattern: meta[k][1], today: cD[k] });
+            }
+            cands.sort(function (a, b) { return b.today - a.today; });
+            out.more_candidates = Math.max(0, cands.length - 20);
+            out.candidates = cands.slice(0, 20);
+            out.unconfirmable = unconfirmable.slice(0, 10);
+            var watch = {};
+            watchKeys.forEach(function (k) { watch[k] = cD[k] || 0; });
+            out.watch = watch;
+            var total = 0, sigs = 0, big = 0;
+            for (var k3 in cD) { total += cD[k3]; sigs++; if (cD[k3] >= min) big++; }
+            out.totals = { lines: total, messages: sigs, messages_over_min: big, no_message_lines: nomsg, plain_text_lines: plain };
+            var s = JSON.stringify(out);
+            while (s.length > 30000 && out.candidates.length > 1) { out.candidates.pop(); out.more_candidates++; s = JSON.stringify(out); }
+            return out;
+          })()
+      timeout: "30s"
+  output:
+    result: "{{ Tasks.decide.output.data | to_json }}"
+  timeout: "25m"

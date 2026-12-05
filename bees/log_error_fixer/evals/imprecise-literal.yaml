@@ -1,0 +1,5 @@
+name: "The candidate's literal matches 30 times more lines than the message: imprecise, rejected, not reported"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors, confirm_signature]

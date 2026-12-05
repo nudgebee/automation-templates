@@ -1,0 +1,130 @@
+# Confirms whether one error message is new: counts the lines of one app that contain the message's
+# literal text on each of the last 9 days. Read tier (it only reads logs), so it runs without asking.
+#
+# The scan compares the day with the day three days earlier, so an error that comes back every few
+# days can look new; this step reads 9 days to tell. Three 3-day calls run side by side, so each stays
+# well inside the 60-second limit of the cluster agent's Loki client.
+#
+# Verdicts:
+#   new        first seen in the last 3 days, and at least min_count lines on the day;
+#   young      first seen in the last 3 days, fewer lines on the day (check again tomorrow);
+#   old        seen 3 or more days before the day;
+#   imprecise  the literal does not stand for this message: on the day it counts under half or over
+#              1.5 times the lines the scan counted for it, so its history is not this message's;
+#   error      a call failed; try again on a later run.
+summary: Count one app's lines containing an error message's text on each of the last 9 days, and say whether the message is new.
+slug: log_error_fixer__confirm_signature
+name: "Confirm a new error message"
+description: "Counts, for one app, the log lines containing the message's literal text on each of the 9 days ending with the day, and answers new, young, old, imprecise or error. Loki only. Makes no change."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: namespace, type: string, required: true, description: "Kubernetes namespace" }
+    - { id: app, type: string, required: true, description: "The app label of the message, from scan_errors" }
+    - { id: literal, type: string, required: true, description: "The candidate's literal, from scan_errors" }
+    - { id: day, type: string, required: true, description: "The UTC day that was scanned, YYYY-MM-DD" }
+    - { id: scan_today, type: number, required: true, description: "The candidate's count on the day, from scan_errors" }
+    - { id: min_count, type: number, required: false, default: 20, description: "Lines a message needs on the day to be new" }
+    - { id: log_store, type: string, required: false, default: "auto", description: "auto or loki, as for scan_errors" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: plan
+      type: data.transform
+      params:
+        scriptType: javascript
+        input: '{"ns": {{ Inputs.namespace | to_json }}, "app": {{ Inputs.app | to_json }}, "lit": {{ Inputs.literal | to_json }}, "day": {{ Inputs.day | to_json }}}'
+        expression: |
+          (function () {
+            var ns = String(data.ns || "").trim(), app = String(data.app || ""), lit = String(data.lit || "");
+            if (!/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/.test(ns)) throw new Error("namespace must be a Kubernetes namespace name");
+            if (!/^[A-Za-z0-9._\/-]{1,128}$/.test(app)) throw new Error("app must be a label value of letters, digits, dot, dash, underscore or slash");
+            if (lit.length < 12 || lit.length > 48 || /[`\\\n\r]/.test(lit)) throw new Error("literal must be 12 to 48 characters with no backtick, backslash or newline");
+            var start = Date.parse(String(data.day) + "T00:00:00Z") / 1000;
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data.day)) || isNaN(start)) throw new Error("day must be YYYY-MM-DD");
+            var q = 'sum by (app) (count_over_time({namespace="' + ns + '", app="' + app + '"} |= `' + lit + '` [15m]))';
+            function iso(t) { return new Date(t * 1000).toISOString().replace(".000Z", "Z"); }
+            var first = start - 8 * 86400, parts = [];
+            for (var i = 0; i < 3; i++) {
+              var s = first + i * 3 * 86400, e = s + 3 * 86400;
+              parts.push({ start: iso(s), end: iso(e),
+                           q: "query=" + encodeURIComponent(q) + "&start=" + (s + 900) + "000000000&end=" + e + "000000000&step=900" });
+            }
+            return { first: first, parts: parts };
+          })()
+      timeout: "30s"
+    - id: part0
+      type: observability.logs
+      depends_on: [plan]
+      failure_policy: { action: continue }
+      params:
+        query: "{{ Tasks.plan.output.data.parts[0].q }}"
+        start_time: "{{ Tasks.plan.output.data.parts[0].start }}"
+        end_time: "{{ Tasks.plan.output.data.parts[0].end }}"
+        limit: 5000
+        log_provider: loki
+        log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+      timeout: "90s"
+    - id: part1
+      type: observability.logs
+      depends_on: [plan]
+      failure_policy: { action: continue }
+      params:
+        query: "{{ Tasks.plan.output.data.parts[1].q }}"
+        start_time: "{{ Tasks.plan.output.data.parts[1].start }}"
+        end_time: "{{ Tasks.plan.output.data.parts[1].end }}"
+        limit: 5000
+        log_provider: loki
+        log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+      timeout: "90s"
+    - id: part2
+      type: observability.logs
+      depends_on: [plan]
+      failure_policy: { action: continue }
+      params:
+        query: "{{ Tasks.plan.output.data.parts[2].q }}"
+        start_time: "{{ Tasks.plan.output.data.parts[2].start }}"
+        end_time: "{{ Tasks.plan.output.data.parts[2].end }}"
+        limit: 5000
+        log_provider: loki
+        log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+      timeout: "90s"
+    - id: decide
+      type: data.transform
+      depends_on: [part0, part1, part2]
+      params:
+        scriptType: javascript
+        input: >-
+          {"first": {{ Tasks.plan.output.data.first }},
+          "min": {{ Inputs.min_count | default(20) | to_json }},
+          "scan": {{ Inputs.scan_today | to_json }},
+          "parts": [{% for id in ['part0', 'part1', 'part2'] %}{% if Tasks[id].output %}{{ Tasks[id].output.logs | to_json }}{% else %}null{% endif %}{% if not loop.last %},{% endif %}{% endfor %}],
+          "status": [{% for id in ['part0', 'part1', 'part2'] %}"{{ Tasks[id].status }}"{% if not loop.last %},{% endif %}{% endfor %}],
+          "errors": [{% for id in ['part0', 'part1', 'part2'] %}{{ Tasks[id].error | default("") | to_json }}{% if not loop.last %},{% endif %}{% endfor %}]}
+        expression: |
+          (function () {
+            var days = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+            for (var p = 0; p < 3; p++) {
+              // A completed call with no matching lines answers logs: null; only a call that did not
+              // complete is an error.
+              if (data.status[p] !== "COMPLETED") return { verdict: "error", error: String(data.errors[p] || "count failed").slice(0, 200) };
+              (data.parts[p] || []).forEach(function (row) {
+                var t = Date.parse(row.timestamp) / 1000;
+                var i = Math.floor((t - 1 - data.first) / 86400);   // a point at t counts (t-15m, t]
+                if (i >= 0 && i < 9) days[i] += Number(row.message) || 0;
+              });
+            }
+            var first = -1;
+            for (var i = 0; i < 9; i++) if (days[i] > 0) { first = i; break; }
+            var today = days[8], scan = Number(data.scan) || 0, min = Number(data.min) || 20, verdict;
+            if (today < 0.5 * scan || today > 1.5 * scan) verdict = "imprecise";
+            else if (first <= 5) verdict = "old";
+            else verdict = today >= min ? "new" : "young";
+            var firstSeen = first < 0 ? "" : new Date((data.first + first * 86400) * 1000).toISOString().slice(0, 10);
+            return { verdict: verdict, days: days, first_seen: firstSeen, today: today };
+          })()
+      timeout: "30s"
+  output:
+    result: "{{ Tasks.decide.output.data | to_json }}"
+  timeout: "6m"
