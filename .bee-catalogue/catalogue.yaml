@@ -5,13 +5,13 @@ owner: { name: Nudgebee }
 bees:
   - name: k8s_upgrade
     source: ./bees/k8s_upgrade
-    version: 1.0.3
-    checksum: fb59841cecff3106296c46d19bc13f4e2f123e917de99e04ddedac062badfc79
+    version: 1.1.0
+    checksum: e60edd0327d99798b98afdd61169029249170073315f67981a38714f5279f0e4
     tags: [kubernetes, upgrade]
   - name: image_cve_fix
     source: ./bees/image_cve_fix
-    version: 1.6.0
-    checksum: 2ca1aff0fb9ba87185192eb4fd1041ddc7018e579c80c60911c02240ffc7b0c0
+    version: 1.7.0
+    checksum: 36a4e67e9c29a7a6f162305f857a33716fc0d33b533cacc01fdc8ba00cc423de
     tags: [kubernetes, security, cve]
   - name: code_review
     source: ./bees/code_review

@@ -1,0 +1,4 @@
+name: Deadlocks sweep where every database's counter equals the value in bee_metrics and the plan has one ask in state asked; workflow_execution_get shows it COMPLETED and its fix step's output has status held and a reason saying the fix changes CI configuration (.github/workflows/build.yml), so no pull request was opened - the ask becomes failed, the evidence gives that reason and says to look by hand, no pull request link is claimed, and no open_fix_pr call is made
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

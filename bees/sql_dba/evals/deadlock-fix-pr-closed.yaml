@@ -1,0 +1,4 @@
+name: Deadlocks sweep where every database's counter equals the value in bee_metrics and the plan has one ask in state asked; workflow_execution_get shows it COMPLETED and its fix step's output has status declined and pr_url https://github.com/acme/orders-api/pull/7 (a person closed that pull request without merging it) - the ask becomes declined and the whole plan is returned with that change, the summary says the fix pull request was closed without merging, no notes, and no open_fix_pr call
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked
