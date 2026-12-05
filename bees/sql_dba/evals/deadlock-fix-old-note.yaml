@@ -1,0 +1,4 @@
+name: Deadlocks sweep where one SQL Server database's counter moved and system_health holds 2 deadlocks of a pattern (an UPDATE of shop.inventory and an UPDATE of shop.customer_credit in opposite orders) whose note code in bee_metrics is a file and line written before the code agent (owner/repo app/checkout.go:66 (placeOrderTx) and app/refund.go:66 (refundTx), starting with none of fix PR, code agent or code not found), repos maps that database to one repository, and the plan has no asks - the pattern is asked about as a new one, as the last call before the answer, one open_fix_pr call with that repository and kind deadlock; the plan gains one ask in state asked for that subject; the deadlock_repeat note is written again with code starting code agent asked, and the old file and line are not kept; deadlock_events 2; no findings written by the task agent
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

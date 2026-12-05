@@ -33,7 +33,8 @@ What changed since v0.5:
   one picked at install.
 - The asks and their answers are the task agent's plan, kept by the platform between sweeps. Runs by hand
   never ask.
-- Notes written before 0.6.0 keep their code until their pattern is asked about and answered.
+- Notes written before 0.6.0 kept their code until their pattern was asked about and answered;
+  from 0.6.3 they are replaced (below).
 - **One subject per deadlock pattern** (0.6.1): a deadlock's subject names each statement once,
   however many sessions ran it, so the same two statements deadlocking across two, three or four
   sessions are one pattern and one finding, not one per session count. A pattern recorded before
@@ -41,6 +42,13 @@ What changed since v0.5:
   closes; its deadlocks count under the new subject from the first 0.6.1 sweep, which is a new
   pattern with no note yet, so it is traced (and asked about) again. The Database health
   dashboard's stat tiles are half a row wide, so their titles show.
+- **No line from before the code agent** (0.6.3): a deadlock or regression note written before
+  0.6.0 named lines the task agent counted itself, and some were wrong (a blank line, a closing
+  brace, another statement: #46115). With `repos` set, such a note (or a service and endpoint
+  written before `repos` was set) is now written again the next time its pattern is read, as a new
+  one (regressions within the sweep's three per run): its pattern is asked about, and until the
+  answer the note says `code agent asked` or `code agent not asked yet` instead of the old line.
+  Without `repos`, nothing changes.
 
 ## v0.5
 What changed since v0.4:

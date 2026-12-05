@@ -216,9 +216,10 @@ kept): report `{target, metric: deadlock_events, subject: "", value: 0}` and say
 `evidence`.
 
 ## 5. The code behind a subject
-For each subject read in this run (step 3). A subject with no note in `<bee_metrics>` gets one. A
-subject with a note is written again only when its ask's answer changed its `code` (the agent's
-"The code agent" section).
+For each subject read in this run (step 3). A subject with no note in `<bee_metrics>` gets one, and
+so does one whose note is from before the code agent (the agent's "The code agent" section: with
+`repos` set, a `code` that starts with none of its outcomes). Any other subject with a note is
+written again only when its ask's answer changed its `code` (the same section).
 
 **With `repos` set**, the code agent finds the code: follow the agent's "The code agent" section.
 Ask `open_fix_pr` with `kind: deadlock` for this database's subjects that need it, all of them in
