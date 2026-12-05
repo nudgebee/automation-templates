@@ -1,0 +1,38 @@
+# Asks the code agent to fix one new error in a repository and opens the fix as one pull request.
+# It runs without asking: a pull request changes nothing until a person merges it. The step itself
+# holds the guarantees: it never merges, never publishes a change to CI configuration, keeps one pull
+# request per plan_key (an open one is returned; one a person closed unmerged is never reopened),
+# and opens at most max_prs_per_day a day.
+summary: Ask the code agent to fix one new error and open the fix as a pull request.
+slug: log_error_fixer__open_fix_pr
+name: "Open the fix pull request for a new error"
+description: "Asks the code agent for the smallest change that stops one new error, in the repository that builds the app, and opens it as one pull request. Answers opened, exists, declined, capped, held or none. Never merges."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: repo, type: string, required: true, description: "Repository as owner/name, from the repos setting" }
+    - { id: plan_key, type: string, required: true, description: "lef-<namespace>-<key>: one pull request per error" }
+    - { id: goal, type: string, required: true, description: "What the code agent must fix: the error text, where it is logged, the cause found and the evidence, written as the write-pr skill says" }
+    - { id: namespace, type: string, required: true, description: "Namespace the error comes from" }
+    - { id: workload, type: string, required: true, description: "The app that logs the error" }
+    - { id: max_prs_per_day, type: number, required: false, default: 2, description: "Pull requests this automation may open in 24 hours" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: open
+      type: scm.github.open_pull_request
+      params:
+        integration_id: "{{ Install.integrations.repos.id }}"
+        repo: "{{ Inputs.repo }}"
+        plan_key: "{{ Inputs.plan_key }}"
+        goal: "{{ Inputs.goal }}"
+        namespace: "{{ Inputs.namespace }}"
+        workload: "{{ Inputs.workload }}"
+        max_prs_per_day: "{{ Inputs.max_prs_per_day }}"
+      timeout: "9m"
+  output:
+    status: "{{ Tasks.open.output.status }}"
+    pr_url: "{{ Tasks.open.output.pr_url | default('') }}"
+    reason: "{{ Tasks.open.output.reason | default('') }}"
+  timeout: "10m"

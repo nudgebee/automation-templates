@@ -1,0 +1,5 @@
+name: "A job error logged every few days is absent three days earlier: old, rejected for 7 days, not reported"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors, confirm_signature]

@@ -1,0 +1,5 @@
+name: "A message logged 300 times yesterday and never in the 8 days before is confirmed new, explained and reported"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: found
+  runs: [scan_errors, confirm_signature]
