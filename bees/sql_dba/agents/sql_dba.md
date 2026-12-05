@@ -155,13 +155,23 @@ In the run where an ask ends, say so in `summary` and `evidence`: the pull reque
 **A subject's note `code`**, from its ask, outcome first (a run sees only the start of a note's code):
 - `answered`: `fix PR <pr> (asked for <n> subjects); <code>`, and the pull request in `links`;
 - `no_change`: `code agent: already avoided (<repo>); <code>`;
-- `asked`: `code agent asked <asked_at> (<repo>)`. Only a new subject is written this way: a subject
-  that already has a note keeps it until the answer;
+- `asked`: `code agent asked <asked_at> (<repo>)`. Only a new subject, or one whose note is from
+  before the code agent (below), is written this way: any other subject that already has a note
+  keeps it until the answer;
 - no ask yet (one is open for its database and repository, or the run asked nothing): `code agent
   not asked yet (<repo>)`;
 - `declined`: `code agent ask declined (<repo>)`;
 - `not_here` in every repository: `code not found (code agent: not in <repo>, <repo>)`;
 - `failed`, or 3 tries never approved: `code agent failed (<repo>): look by hand`.
+
+**A note from before the code agent.** With `repos` set, a note whose `code` in `<bee_metrics>`
+starts with none of these outcomes (`fix PR`, `code agent`, `code not found`) was written before
+0.6.0, when the task agent named the lines itself, and its lines can be wrong (a service and
+endpoint written before `repos` was set counts too). Its subject counts as having no note: when it
+is read in this run, ask about it like a new subject unless an ask in the plan already lists it, and
+write its note again from its ask with the outcome above (`code agent asked …` while the ask waits,
+`code agent not asked yet …` when none could be made). The old code is never carried into the new
+note.
 
 Write a subject's note again when it is read in this run and its ask has ended in a way the start
 of its note's `code` in `<bee_metrics>` doesn't show yet. Never say a pull request was opened unless

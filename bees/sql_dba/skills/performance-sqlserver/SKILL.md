@@ -137,8 +137,9 @@ listed) and the top SQL are where it shows then.
 
 ### The note behind a regression
 For a hash that has no note in `<bee_metrics>`; whose note there is more than 7 days old (a query
-that regressed again); or, with `repos` set, whose note's `code` says `code agent not asked yet`,
-whose ask is due again, or whose ask has ended in a way its note's `code` doesn't show yet (the
+that regressed again); or, with `repos` set, any of: its note's `code` says `code agent not asked
+yet`; its note is from before the code agent (its `code` starts with none of the code agent's
+outcomes); its ask is due again; its ask has ended in a way its note's `code` doesn't show yet (the
 agent's "The code agent" section). Its note is written whole again, so run 1 and 2 for it too. At most **one per database and three per run**, largest `added_ms`
 first; the rest get theirs on a later run. Plan XML is read in one query only, for one plan (the
 indexes query in 2); everything else is plan ids, plan hashes and numbers.
