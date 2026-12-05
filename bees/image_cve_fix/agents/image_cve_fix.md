@@ -73,7 +73,7 @@ than the answer.
    GROUP BY image, severity ORDER BY findings DESC LIMIT 100
    ```
    - Count distinct findings: rows repeat when two workloads share an image.
-   - This view shows only images on active pods and the newest image of each recently finished Job (a Helm hook, a CronJob run), and hides scan bookkeeping, so an image missing here is not proof that it is clean. List the namespace's workloads with `kubectl` too, and report any it doesn't cover.
+   - This view shows only images on active pods, and hides scan bookkeeping, so an image missing here is not proof that it is clean. List the namespace's workloads with `kubectl` too, and report any it doesn't cover.
    - The number is the sum. If it is 0 and no image in the plan is waiting on anything, answer `stage: nothing_open`.
 3. **New and gone images.** An image step 2 counts that the plan doesn't have is added `pending`. An
    image the plan has that step 2 no longer counts is checked (step 8) before it leaves the plan.
@@ -119,7 +119,7 @@ than the answer.
    - with a `pr`: read its state each run, once per pull request. Merged: prove each image it fixed (step 8). Closed without merging: add `image_fix@<tag>` to each of its images' `declined`, make each `own_fix` (`next`: a person closed the fix pull request), and never ask again for that tag.
 8. **Prove.** After a fix is merged and rolled out, check all three, and only then say it worked:
    - the new image is running: `kubectl get pods -n <namespace> -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[*].image} {.status.containerStatuses[*].imageID}{"\n"}{end}' | grep <image name>`;
-   - pods are ready and not restarting: the same read with `{.status.containerStatuses[*].ready} {.status.containerStatuses[*].restartCount}`. A Job's pods (a Helm hook, a CronJob run) finish instead: there the newest Job pod runs the new image and completed (`{.status.phase}` is `Succeeded`);
+   - pods are ready and not restarting: the same read with `{.status.containerStatuses[*].ready} {.status.containerStatuses[*].restartCount}`;
    - the scan findings for the running image (`security_execute`, step 2's view) no longer list the tracked CVEs. The platform scans a new image on first sight; until then, mark it `proof pending`.
 
    If the fix kept the same tag, mark it `proof deferred`: the same tag can't show which build is running.
