@@ -1,6 +1,9 @@
-# Every 30 minutes. Dependabot opens its pull requests in a weekly burst and each runs several CI workflows, so a
-# sweep that waits until every check finished reads them as they settle; a run with nothing new stops after the
-# listing. Named so its history follows it across reinstalls.
+# Every 30 minutes the platform looks at the open Dependabot pull requests, without the agent. The agent starts only
+# when one opened, closed or got new commits, while one still waits for its checks or for a later run (`waiting`),
+# or when the install's settings or modes changed. It goes quiet three runs after nothing is left to do, so a closed
+# pull request's finding has aged out, and runs at least every 6 hours anyway: suggested verdicts are offered again
+# a day later. Dependabot opens its pull requests in a weekly burst and each runs several CI workflows, so a run
+# reads them as they settle. Named so its history follows it across reinstalls.
 triggers:
   - name: sweep
     type: schedule
@@ -9,3 +12,8 @@ triggers:
       evidence: "Sweep: every open Dependabot pull request in the listed repositories; new or changed ones get a verdict once their checks finished."
     dedupe: "sweep"
     window: 25m
+    quiet:
+      pull_requests: { integration: repos, repos_setting: repos, author: "dependabot[bot]" }
+      verdicts: [nothing_new, no_scope]
+      empty: [pending, queued]
+      at_least_every: 6h

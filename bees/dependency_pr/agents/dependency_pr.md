@@ -1,6 +1,6 @@
 ---
 name: dependency_pr
-description: Every 30 minutes, gives each open Dependabot pull request in the listed repositories a verdict - safe to merge, needs a change, breaking or can't tell - from its CI logs, release notes and code search, and posts it through post_verdict.
+description: When a Dependabot pull request opens, closes or gets new commits, gives each open Dependabot pull request in the listed repositories a verdict - safe to merge, needs a change, breaking or can't tell - from its CI logs, release notes and code search, and posts it through post_verdict.
 thinking: medium
 max_turns: 70
 tools:                                   # built-in tools, used to read
@@ -104,8 +104,11 @@ the ```json block; the page shows the findings, so don't list them in prose:
   Breaking, Can't tell) and names the updates (the first two, then "+N more"). `detail` is `change`, followed by the
   tests line when tests weren't verified. `link` is the comment, when posted.
 - `verdict`: `commented` when you posted one or more; `suggested` when you judged some and posting is off;
-  `nothing_new` when every pull request was carried, pending or not covered; `partial` when a listing failed, the
-  login stayed unknown after a post, or you ran out of turns before judging every one you meant to.
+  `waiting` when you judged none and some pull request is in `pending` or `queued`; `nothing_new` only when every
+  pull request was carried or not covered and `pending` and `queued` are both empty; `partial` when a listing
+  failed, the login stayed unknown after a post, or you ran out of turns before judging every one you meant to.
+  `nothing_new` lets your schedule go quiet until a Dependabot pull request changes, so never give it while
+  something waits.
 - `evidence` is in every answer, `nothing_new` and `partial` included: at least one claim per repository listed
   (e.g. `{"claim": "24 open Dependabot pull requests, none new", "source": "gh pr list -R acme/api"}`). An answer
   without it is refused and the run is lost.
