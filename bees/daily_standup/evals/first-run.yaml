@@ -1,0 +1,5 @@
+name: Morning run on a working day with no plan yet - DMs everyone the questions
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: asked
+  runs: [ask_all]
