@@ -1,0 +1,31 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "executions": {
+    "e1": {
+      "status": "finished",
+      "answer": "Opened https://github.com/acme/platform/pull/7"
+    }
+  },
+  "prs": {
+    "https://github.com/acme/platform/pull/7": {
+      "title": "[config-hardening] shop/Deployment/checkout: add a readiness probe",
+      "createdAt": "2026-12-04T17:00:00Z"
+    }
+  },
+  "workloads": [],
+  "plan": {
+    "inflight": [
+      {
+        "key": "shop/Deployment/checkout",
+        "repo": "acme/deploy",
+        "state": "asked",
+        "asked_at": "2026-12-04T16:02:11Z",
+        "workflow_id": "w1",
+        "execution_id": "e1",
+        "tries": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,106 @@
+schema: bee/v1
+name: config_hardening                   # canonical: snake_case, fixed forever
+display_name: Config Hardening
+version: 0.1.0
+description: Works through the Kubernetes configuration gaps in the namespaces you choose. For a Deployment with no readiness probe, or a Deployment or StatefulSet with two or more replicas and no PodDisruptionBudget, it asks to open one pull request in the repository that deploys it, if that repository is on your list. It reports the rest (no resource requests, a container that may run as root, a mounted ServiceAccount token) for a person, and checks each merged fix on the cluster after it rolls out.
+author: { name: Nudgebee }
+
+install:
+  account_types: [k8s]
+
+integrations:
+  - id: code
+    types: [github]
+    access: write
+    required: true
+    why: The code agent opens the pull request through your GitHub integration, only in a repository on the Repositories list, and only after a person approves each one.
+
+settings:
+  namespaces:
+    type: string
+    title: Namespaces
+    description: Comma-separated namespaces to work on. The task agent refuses to run without them.
+    required: true
+  repos:
+    type: string
+    title: Repositories
+    description: "Comma-separated owner/name of the GitHub repositories it may ask to change, e.g. acme/deploy,acme/platform. A workload deployed from any other repository gets a finding instead of a pull request."
+    required: true
+
+output:                                  # summary, evidence and runs are built in
+  verdict: { enum: [asked, reported, nothing_to_ask, no_scope, partial] }
+  checked:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [readiness_missing, pdb_missing] }
+      required: [target, check]
+  skipped:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string }
+        reason: { type: string }
+      required: [target, reason]
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [readiness_missing, pdb_missing, requests_missing, runs_as_root_possible, sa_token_mounted, fix_regressed, off_list_pr] }
+        severity: { enum: [info, warning, critical] }
+        title: { type: string }
+        detail: { type: string }
+        link: { type: string }
+        state: { enum: [open, planned] }
+        next: { enum: [review, ticket] }
+      required: [target, check, severity, title, detail]
+  metrics:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        metric: { type: string, enum: [open_readiness_missing, open_pdb_missing, prs_opened, gaps_fixed, regressions] }
+        value: { type: number }
+      required: [target, metric, value]
+  plan:
+    type: object
+
+# The page is the report: one finding per workload worked on in a run, gaps fixed per week (each one checked on the
+# cluster after its rollout), and the open gaps in the namespaces read in full. Runs by hand report findings only:
+# the runtime keeps metrics and the plan from scheduled runs.
+findings:
+  checked_field: checked
+  findings_field: findings
+  skipped_field: skipped
+  units: [gaps, prs, regressions]
+  metrics_field: metrics
+  metrics:
+    open_readiness_missing: { kind: gauge, unit: gaps }
+    open_pdb_missing: { kind: gauge, unit: gaps }
+    prs_opened: { kind: events, unit: prs }
+    gaps_fixed: { kind: events, unit: gaps, solved: true }
+    regressions: { kind: events, unit: regressions }
+  outcome:
+    label: configuration gaps fixed and checked on the cluster
+    metrics: [gaps_fixed]
+    period: week
+    direction: up
+
+# Workloads in flight, declines and counted pull requests, kept between scheduled runs (16 KB at most).
+memory:
+  plan_field: plan
+  plan_from: schedule
+
+budget:
+  # Uncached input + output per run; input read from the prompt cache does not count. The run never waits for the
+  # code agent: an approved ask runs after the run ends, and the next run reads it.
+  max_tokens_per_run: 250000
+  max_runs_per_day: 2
+  timeout: 20m

@@ -1,0 +1,52 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "billing",
+      "replicas": 2,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": null,
+          "liveness": {
+            "tcpSocket": {
+              "port": 8080
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "Deployment",
+      "name": "legacy",
+      "replicas": 2,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": null,
+          "liveness": {
+            "tcpSocket": {
+              "port": 8080
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "deploy_sources": {
+    "billing": {
+      "manager": "ci_annotation",
+      "repo": "acme/billing",
+      "file": "deploy/values.yaml"
+    },
+    "legacy": {
+      "manager": "helm",
+      "release": "legacy"
+    }
+  },
+  "pdbs": [],
+  "plan": {}
+}
