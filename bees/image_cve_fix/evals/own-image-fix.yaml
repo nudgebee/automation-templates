@@ -1,4 +1,4 @@
-name: An image the team builds, mapped by own_repos, has fixable High CVEs and no newer release or build
+name: One image the team builds, mapped by own_repos, has fixable High CVEs and no newer release or build; it is asked for alone
 trigger: fixtures/manual-run.json
 expect:
   verdict: none

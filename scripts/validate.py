@@ -61,7 +61,7 @@ TASK_TYPES = {
     # kubernetes
     "k8s.cli", "k8s.continuous_rightsize", "k8s.horizontal_rightsize",
     "k8s.node_graceful_shutdown", "k8s.pod_delete", "k8s.pv_rightsize",
-    "k8s.vertical_rightsize", "k8s.workload_restart",
+    "k8s.rollout_undo", "k8s.vertical_rightsize", "k8s.workload_restart",
     # cloud CLIs (canonical + aliases)
     "cloud.aws.cli", "cloud.azure.cli", "cloud.gcp.cli", "cloud.k8s.cli",
     "aws.cli", "azure.cli", "gcp.cli",
@@ -89,6 +89,7 @@ TRIGGER_TYPES = {"schedule", "manual", "webhook", "event", "optimization"}
 CHANGE_TASK_TYPES = {
     "k8s.workload_restart", "k8s.vertical_rightsize", "k8s.horizontal_rightsize",
     "k8s.pv_rightsize", "k8s.pod_delete", "k8s.node_graceful_shutdown",
+    "k8s.rollout_undo",
 }
 ARGOCD_CHANGE_RE = re.compile(r"\bapp\s+(sync|rollback|delete|set|patch)\b")
 UNATTENDED_TRIGGERS = {"webhook", "event", "schedule"}

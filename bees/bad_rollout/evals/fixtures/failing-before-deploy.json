@@ -1,0 +1,37 @@
+{
+  "event": {
+    "event_type": "KubePodNotReady",
+    "title": "Pod shop/cart-6f8d-k2l9 has been in a non-ready state for longer than 15 minutes.",
+    "priority": "HIGH",
+    "source": "prometheus",
+    "cluster": "staging-1",
+    "subject_namespace": "shop",
+    "subject_name": "cart-6f8d-k2l9",
+    "subject_owner": "cart",
+    "subject_owner_kind": "Deployment",
+    "starts_at": "2026-12-03T11:20:00Z"
+  },
+  "context": {
+    "deployment": {
+      "revision": 22
+    },
+    "replicasets": [
+      {
+        "name": "cart-6f8d",
+        "revision": 22,
+        "created": "2026-12-03T11:05:00Z",
+        "image": "ghcr.io/acme/cart:2.8.1",
+        "ready": 1
+      },
+      {
+        "name": "cart-74c1",
+        "revision": 21,
+        "created": "2026-12-02T16:40:00Z",
+        "image": "ghcr.io/acme/cart:2.8.0",
+        "ready": 0
+      }
+    ],
+    "events_last_3h": "KubePodNotReady on cart-74c1-q8w2 (revision 21) from 10:31; redis-cart unreachable from every pod since 10:30",
+    "describe_events": "Readiness probe failed: dial tcp redis-cart:6379: connect: connection refused"
+  }
+}

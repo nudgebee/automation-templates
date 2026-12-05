@@ -36,6 +36,8 @@ Each run does three kinds of work:
   answer; one still running is read again next run.
 - **One deep image:** at most one image goes on to its assessment and pull request (a `config_pr`
   counts as that image).
+- **Own images, together:** `image_fix` images waiting for a fix are asked for together, one ask per
+  repository with up to three images, at most two asks per run (step 7). This is not the deep image.
 
 Work in this order, so scans run while you do the rest: steps 1-4; then **start the scans you already
 know you need** (step 6, for images the plan has waiting on a scan); then step 5 (judge the images);
@@ -71,7 +73,7 @@ than the answer.
    GROUP BY image, severity ORDER BY findings DESC LIMIT 100
    ```
    - Count distinct findings: rows repeat when two workloads share an image.
-   - This view shows only images on active pods, and hides scan bookkeeping, so an image missing here is not proof that it is clean. List the namespace's workloads with `kubectl` too, and report any it doesn't cover.
+   - This view shows only images on active pods and the newest image of each recently finished Job (a Helm hook, a CronJob run), and hides scan bookkeeping, so an image missing here is not proof that it is clean. List the namespace's workloads with `kubectl` too, and report any it doesn't cover.
    - The number is the sum. If it is 0 and no image in the plan is waiting on anything, answer `stage: nothing_open`.
 3. **New and gone images.** An image step 2 counts that the plan doesn't have is added `pending`. An
    image the plan has that step 2 no longer counts is checked (step 8) before it leaves the plan.
@@ -83,7 +85,7 @@ than the answer.
    - a `pending` image that needs a scan (an upgrade): it goes to step 6;
    - a `config_pr` image with no `pr` yet (choose-resolution step 0): it needs no scan and may go deep (step 7), as the run's one deep image. Once its pull request is open it waits like an `upgrade_pr`;
    - any image with an ask in `fix` (an `open_fix_pr` or `open_image_fix_pr` run): read it (step 7) before anything else about that image, every run;
-   - an `image_fix` image: with an ask in `fix`, read it; with a `pr`, read the pull request's state (step 7, `open_image_fix_pr`). Do these for every `image_fix` image, every run. One with neither may go deep (step 7), as the run's one deep image; the others wait.
+   - an `image_fix` image: with an ask in `fix`, read it; with a `pr`, read the pull request's state (step 7, `open_image_fix_pr`). Do these for every `image_fix` image, every run. One with neither joins its repository's ask (step 7, up to three images per ask); this is not the run's deep image.
 
    An image already in a state is checked again only if its version or findings changed, or the
    revision rule above sends it back.
@@ -95,7 +97,7 @@ than the answer.
    minutes, and step 5 gives the first ones that time. Read the ones still running once more, last,
    just before the plan and the answer. One that is done counts as came back this run (step 5), and if no image has gone
    deep yet, it may go deep now (steps 7) when there is time left for the answer.
-7. **Fix.** At most one image per run, and only with time left for the answer. An `image_fix` image (choose-resolution step 4: an image you build yourselves) goes to `open_image_fix_pr`, below; every other fix runs `open_fix_pr` once per repository and changes:
+7. **Fix.** Only with time left for the answer. `image_fix` images (choose-resolution step 4: images you build yourselves) go to `open_image_fix_pr`, below, up to three per ask. Every other fix is the run's one deep image and runs `open_fix_pr` once per repository and changes:
    - `plan_key` = `<account name>-<last part of the image name>-<target version>`, lowercase, only
      letters, digits, `.`, `-` and `_`, at most 80 characters (`ghcr.io/acme/web` to 1.6.0 on account
      prod is `prod-web-1.6.0`); for a `config_pr` it is `<account name>-<domain, dots as dashes>-remove`
@@ -105,14 +107,22 @@ than the answer.
    - `title` and `description` are the pull request's, the description written as the write-pr skill says;
    - it runs without an approval and never merges; the code agent makes the changes, so it returns within a few minutes with a `workflow_id` and `execution_id` and works on. Record them in the image's `fix` with the time asked, like `open_image_fix_pr`, and read the `open_pr` step's output on later runs: `status` `opened` or `exists`: record `pr_url` as the PR. `declined`: a person closed it, so never propose it again; record it. A later run skips that image and version. For a `config_pr`, record `remove` in `declined` and make the image `ops`: the person keeps the domain. `none` because an old text is not in its file exactly once (its `reason`): the image is `ops`, with that reason. `capped`: ask again after 24 hours. `held` (the change touches CI configuration): the image is `ops`, with that reason.
 
-   **`open_image_fix_pr`** hands the code agent one `image_fix` image's fixable rows and what you found about them, and lets it choose the fix and open one pull request in the repository that builds the image. `repo` is the `own_repos` entry for the image, never another; `image` is the last part of its path; `findings` as choose-resolution step 4 says. `plan_key` is `<account name>-<last part of the image name>-own-<tag>`, lower case, the same rules as above. It runs without an approval (unless the install's admin set it to ask) and never merges. Record in the image's `fix` the automation's `workflow_id`, the `execution_id` and the time asked; the image stays `image_fix` throughout. Then, on later runs:
-   - still running: leave it (set to ask, and not approved within 24 hours: ask again). A person who rejected it at an approval: add `image_fix@<tag>` to `declined`, make the image `own_fix` (`next`: the person declined the automated fix), and don't ask again until the tag changes;
-   - finished: read it with `workflow_execution_get` (`id` = `workflow_id`, `execution_id`); the `fix` step's output has `status`, `pr_url`, `reason` and `answer` (the code agent's own answer). `opened` or `exists`: record `pr_url` as `pr`, clear `fix`, `next: review`; an `opened` one counts in `prs_opened` this run. `declined`: a person closed the plan's pull request; handle it as closed without merging, below. `capped`: clear `fix` and ask again after 24 hours. `held` (the fix changes CI configuration, so it was not published): the image is `own_fix`, `next` giving that reason. `none`: the code agent opened nothing; an `answer` that says why nothing should change makes the image `none` with that reason; judge it again when its fixable rows change;
-   - failed, cancelled, timed out, or `none` with an answer that says it failed: add one to `fix_tries` and clear `fix`. The code agent may still open the pull request after the step stopped waiting; the next ask with the same `plan_key` returns it (`exists`) instead of opening another. After two tries the image is `own_fix`, `next` naming what failed, to fix by hand;
-   - with a `pr`: read its state each run. Merged: prove it (step 8). Closed without merging: add `image_fix@<tag>` to `declined`, make the image `own_fix` (`next`: a person closed the fix pull request), and never ask again for that tag.
+   **`open_image_fix_pr`** hands the code agent the fixable rows of up to three `image_fix` images built from one repository and what you found about them, and lets it choose the fixes and open one pull request for all of them. Group the `image_fix` images that have no `fix` and no `pr` by their `own_repos` repository. A repository that already has an ask waiting (an image with a `fix`) gets no new one: its other images wait until that ask is read, so two pull requests don't change the same build. Make one ask per remaining repository, at most two asks per run (the repositories with the most fixable rows first): `repo` is that `own_repos` entry, never another; `images` the last part of each image's path, comma-separated, at most three (the ones with the most fixable rows; the rest wait for the next run); `findings` one section per image, headed by its name, as choose-resolution step 4 says. `plan_key` is `<account name>-<last part of the first image's name>-own-<its tag>`, lower case, the same rules as above; asking again for the same images in the same order gives the same key, so it returns the pull request already opened for them. An image with `fix_tries` of 2 or more is asked alone, in its own ask. Gather the findings of all the asks' images, sending the reads for several images together, then start the asks together, as parallel calls. Short of turns or time, ask for fewer images rather than skip the answer. It runs without an approval (unless the install's admin set it to ask) and never merges. Record in each image's `fix` the automation's `workflow_id`, the `execution_id`, the time asked, the `plan_key` and `images` (every image in that ask); the images stay `image_fix` throughout. Then, on later runs, read each ask once, for all its images:
+   - still running: leave it (set to ask, and not approved within 24 hours: ask again, with the same images). A person who rejected it at an approval: add `image_fix@<tag>` to each image's `declined`, make each `own_fix` (`next`: the person declined the automated fix), and don't ask again for an image until its tag changes;
+   - finished: read it with `workflow_execution_get` (`id` = `workflow_id`, `execution_id`); the `fix` step's output has `status`, `pr_url`, `reason` and `answer` (the code agent's own answer: the pull request link, then one line per image). By `status`:
+     - `opened`: the pull request is `pr_url`; it counts once in `prs_opened` this run, however many images it fixed. Then, per image, by its line in `answer`: `fixed`: record `pr_url` as its `pr`, clear `fix`, `next: review`. `no_change`: the image is `none` with that reason, `fix` cleared; judge it again when its fixable rows change. `failed`, or not named in the answer: clear `fix` and add one to its `fix_tries`;
+     - `exists`: an earlier ask with this `plan_key` opened `pr_url` and the code agent did not run again; record it as the `pr` of each image in the ask, clear `fix`, `next: review`;
+     - `declined`: a person closed the plan's pull request; handle it as closed without merging, below, for each image in the ask;
+     - `capped`: clear `fix` and ask again after 24 hours;
+     - `held` (the fix changes CI configuration, so it was not published): each image in the ask is `own_fix`, `next` giving that reason;
+     - `none`: the code agent opened nothing. Per image, an `answer` line that says why nothing should change makes it `none` with that reason (judge it again when its fixable rows change); any other image is handled as failed, below;
+     - an ask whose `fix` has no `images` (made by an older version of you, for one image): its answer names no image; `opened` or `exists` is that image's `fixed`, `none` with an answer that says why nothing should change is its `no_change`;
+   - the whole ask failed, was cancelled, timed out, or `none` with an answer that says it failed: for each of its images, clear `fix` and add one to `fix_tries`. The code agent may still open the pull request after the step stopped waiting; the next ask with the same `plan_key` (the same images, in the same order) returns it (`exists`) instead of opening another;
+   - `fix_tries` reached 2: the image is asked alone from now on. When an ask it was alone in fails too, the image is `own_fix`, `next` naming what failed, to fix by hand;
+   - with a `pr`: read its state each run, once per pull request. Merged: prove each image it fixed (step 8). Closed without merging: add `image_fix@<tag>` to each of its images' `declined`, make each `own_fix` (`next`: a person closed the fix pull request), and never ask again for that tag.
 8. **Prove.** After a fix is merged and rolled out, check all three, and only then say it worked:
    - the new image is running: `kubectl get pods -n <namespace> -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[*].image} {.status.containerStatuses[*].imageID}{"\n"}{end}' | grep <image name>`;
-   - pods are ready and not restarting: the same read with `{.status.containerStatuses[*].ready} {.status.containerStatuses[*].restartCount}`;
+   - pods are ready and not restarting: the same read with `{.status.containerStatuses[*].ready} {.status.containerStatuses[*].restartCount}`. A Job's pods (a Helm hook, a CronJob run) finish instead: there the newest Job pod runs the new image and completed (`{.status.phase}` is `Succeeded`);
    - the scan findings for the running image (`security_execute`, step 2's view) no longer list the tracked CVEs. The platform scans a new image on first sight; until then, mark it `proof pending`.
 
    If the fix kept the same tag, mark it `proof deferred`: the same tag can't show which build is running.
@@ -172,7 +182,7 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
 - `metrics`, only from step 2's count and the work since the last scheduled run: `fixable_critical`
   and `fixable_high` per image and as `target: all`; `cves_fixed` per image whose fix step 8 proved
   (how many of its CVEs went); `prs_opened` per image a pull request was opened for (`created` only, or
-  an `image_fix` pull request first recorded this run).
+  an `image_fix` pull request first recorded this run; one pull request for several images counts once, on the first).
   Only a scheduled run's metrics are kept (its message starts "Scheduled run."). A run started by
   hand adds its `cves_fixed` and `prs_opened` to the plan's `unreported`; the next scheduled run
   reports those together with its own and empties `unreported`.
@@ -182,7 +192,7 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
   both images, time asked, and once read `fixed`/`left`/`new`; kept while the image is `scanned`,
   null when no scan is open or waiting to be used; copy every `scan_id` whole, a shortened id can't
   be read), `scan_tries` (asks per candidate version, kept when `scan` is cleared), `proof`
-  (pending, deferred, done), `fix` (an `open_fix_pr` or `open_image_fix_pr` ask: `workflow_id`, `execution_id`, time asked; cleared once
+  (pending, deferred, done), `fix` (an `open_fix_pr` or `open_image_fix_pr` ask: `workflow_id`, `execution_id`, time asked; for `open_image_fix_pr` also `plan_key` and `images` (every image in that ask, the same on each of them); cleared once
   its answer is read), `fix_tries` (failed `image_fix` asks for the running tag, kept when `fix` is cleared),
   `evidence` (at most 200 characters), `next`. An upgrade that couldn't
   be scanned stays `pending` with `next` saying why. `ops` is a workload that exists for a stuck or

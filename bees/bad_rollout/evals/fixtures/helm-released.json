@@ -1,0 +1,54 @@
+{
+  "event": {
+    "event_type": "KubePodCrashLooping",
+    "title": "Pod payments/ledger-4e7a-m9n2 (ledger) is restarting 3 times / 10 minutes.",
+    "priority": "HIGH",
+    "source": "prometheus",
+    "cluster": "staging-1",
+    "subject_namespace": "payments",
+    "subject_name": "ledger-4e7a-m9n2",
+    "subject_owner": "ledger",
+    "subject_owner_kind": "Deployment",
+    "starts_at": "2026-12-03T14:12:00Z"
+  },
+  "context": {
+    "deployment": {
+      "revision": 8,
+      "annotations": {
+        "meta.helm.sh/release-name": "ledger",
+        "ci.nudgebee.com/git.repo": "acme/ledger",
+        "ci.nudgebee.com/git.branch": "main"
+      }
+    },
+    "replicasets": [
+      {
+        "name": "ledger-4e7a",
+        "revision": 8,
+        "created": "2026-12-03T14:05:00Z",
+        "image": "ghcr.io/acme/ledger:sha-91c0d2e",
+        "ready": 0
+      },
+      {
+        "name": "ledger-02bd",
+        "revision": 7,
+        "created": "2026-12-01T11:30:00Z",
+        "image": "ghcr.io/acme/ledger:sha-7a51f33",
+        "ready": 2
+      }
+    ],
+    "logs_previous": "panic: runtime error: invalid memory address or nil pointer dereference [ledger/handler.go:88]",
+    "events_last_3h": "no alert on ledger before 14:12",
+    "rollback_workload_result": {
+      "result": "rolled_back",
+      "rolled_back_from": 8,
+      "revision": 7,
+      "healthy": true,
+      "deployer": "helm"
+    },
+    "commit": {
+      "repo": "acme/ledger",
+      "sha": "91c0d2e",
+      "title": "handler: read the currency from the request context"
+    }
+  }
+}

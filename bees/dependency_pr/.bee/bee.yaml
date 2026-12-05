@@ -1,0 +1,73 @@
+schema: bee/v1
+name: dependency_pr                      # canonical: snake_case, fixed forever
+display_name: Dependency PR
+version: 0.1.0
+description: Says whether each open Dependabot pull request is safe to merge, needs a change or is breaking - from its CI logs, the release notes between the two versions and where your code uses what changed - and posts that verdict on the pull request, with the evidence. It never approves, merges or pushes. Every 30 minutes, on the repositories you list.
+author: { name: Nudgebee }
+
+install:
+  account_types: [k8s]
+  # It works on GitHub repositories, not on its account: two accounts would both post every comment.
+  max_accounts: 1
+  # It posts without asking, so its account must be one whose changes run without asking.
+  non_production_only: true
+
+integrations:
+  - id: repos
+    types: [github]
+    access: write
+    required: true
+    why: Reads the Dependabot pull requests, their CI runs and logs, and the code; posts one comment per verdict.
+
+settings:
+  repos:
+    type: string
+    title: Repositories
+    description: "Comma-separated owner/name of the repositories whose Dependabot pull requests it checks. Nothing else is read or commented on. Example: acme/api,acme/web"
+    required: true
+
+output:                                  # summary, evidence and runs are built in
+  verdict: { enum: [commented, suggested, nothing_new, no_scope, partial] }
+  checked:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [dependency_pr] }
+      required: [target, check]
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [dependency_pr] }
+        severity: { enum: [info, warning, critical] }
+        title: { type: string }
+        detail: { type: string }
+        link: { type: string }
+      required: [target, check, severity, title, detail]
+  # Pull requests whose checks are still running, those waiting for a later run (over this run's limit), and
+  # Dependabot pull requests of ecosystems v1 doesn't cover.
+  pending: { type: array, items: { type: string } }
+  queued: { type: array, items: { type: string } }
+  not_covered: { type: array, items: { type: string } }
+  # Verdicts not posted yet (Suggest only, waiting for approval, declined) and the GitHub login it posts as.
+  plan:
+    type: object
+
+memory:
+  plan_field: plan
+  plan_from: schedule
+
+# One finding per open Dependabot pull request (target owner/name#number), re-reported every sweep.
+findings:
+  checked_field: checked
+  findings_field: findings
+
+budget:
+  # Uncached input + output per run; most runs find nothing new and stop after the listing.
+  max_tokens_per_run: 150000
+  max_runs_per_day: 50
+  timeout: 20m

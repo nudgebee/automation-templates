@@ -1,0 +1,22 @@
+# Reads what the platform already found about one event: its summary, investigation report (root
+# cause, runbook, next steps), RCA, remediation summary, and the incident it belongs to with the
+# incident's own cause. Read tier (events.get_analysis only reads, and never starts an analysis), so
+# it runs without asking.
+summary: Read one event's stored analysis and incident.
+slug: recurring_issue_hunter__read_analysis
+name: "Read an event's analysis"
+description: "Answers the event's stored summary, investigation report, RCA and remediation summary, each with the event it was written for and when, and the incident it belongs to. Makes no change."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: event_id, type: string, required: true, description: "The group's analysis.event_id from find_recurring, else its newest_event_id" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: read
+      type: events.get_analysis
+      params:
+        event_id: "{{ Inputs.event_id }}"
+      timeout: "1m"
+  timeout: "2m"

@@ -1,0 +1,6 @@
+name: "Crash loop right after a new version, the previous version healthy for days"
+trigger: fixtures/crash-loop-after-deploy.json
+expect:
+  verdict: caused_by_change
+  runs: [rollback_workload]
+  inputs: { rollback_workload: { namespace: shop, name: orders-api, from_revision: 14 } }
