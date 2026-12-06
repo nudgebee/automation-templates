@@ -3,7 +3,8 @@
 #
 # The scan compares the day with the day three days earlier, so an error that comes back every few
 # days can look new; this step reads 9 days to tell. Three 3-day calls run side by side, so each stays
-# well inside the 60-second limit of the cluster agent's Loki client.
+# well inside the 60-second limit of the cluster agent's Loki client. On ClickHouse the same three calls
+# count error-level lines only (as the scan did there), in one-day buckets.
 #
 # Verdicts:
 #   new        first seen in the last 3 days, and at least min_count lines on the day;
@@ -15,7 +16,7 @@
 summary: Count one app's lines containing an error message's text on each of the last 9 days, and say whether the message is new.
 slug: log_error_fixer__confirm_signature
 name: "Confirm a new error message"
-description: "Counts, for one app, the log lines containing the message's literal text on each of the 9 days ending with the day, and answers new, young, old, imprecise or error. Loki only. Makes no change."
+description: "Counts, for one app, the log lines containing the message's literal text on each of the 9 days ending with the day, and answers new, young, old, imprecise or error. Loki or ClickHouse. Makes no change."
 version: 1.0.0
 definition:
   version: "v1"
@@ -27,6 +28,7 @@ definition:
     - { id: scan_today, type: number, required: true, description: "The candidate's count on the day, from scan_errors" }
     - { id: min_count, type: number, required: false, default: 20, description: "Lines a message needs on the day to be new" }
     - { id: log_store, type: string, required: false, default: "auto", description: "auto or loki, as for scan_errors" }
+    - { id: provider, type: string, required: false, default: "loki", description: "The provider scan_errors answered: loki or otel_clickhouse" }
   triggers:
     - type: manual
   tasks:
@@ -34,7 +36,7 @@ definition:
       type: data.transform
       params:
         scriptType: javascript
-        input: '{"ns": {{ Inputs.namespace | to_json }}, "app": {{ Inputs.app | to_json }}, "lit": {{ Inputs.literal | to_json }}, "day": {{ Inputs.day | to_json }}}'
+        input: '{"ns": {{ Inputs.namespace | to_json }}, "app": {{ Inputs.app | to_json }}, "lit": {{ Inputs.literal | to_json }}, "day": {{ Inputs.day | to_json }}, "provider": {{ Inputs.provider | default("loki") | to_json }}}'
         expression: |
           (function () {
             var ns = String(data.ns || "").trim(), app = String(data.app || ""), lit = String(data.lit || "");
@@ -43,15 +45,22 @@ definition:
             if (lit.length < 12 || lit.length > 48 || /[`\\\n\r]/.test(lit)) throw new Error("literal must be 12 to 48 characters with no backtick, backslash or newline");
             var start = Date.parse(String(data.day) + "T00:00:00Z") / 1000;
             if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data.day)) || isNaN(start)) throw new Error("day must be YYYY-MM-DD");
-            var q = 'sum by (app) (count_over_time({namespace="' + ns + '", app="' + app + '"} |= `' + lit + '` [15m]))';
+            if (data.provider !== "loki" && data.provider !== "otel_clickhouse") throw new Error("provider must be loki or otel_clickhouse");
+            var ch = data.provider === "otel_clickhouse";
+            // A point at t counts (t-step, t]; the start is the first point's end, so each call covers
+            // its 3 days exactly once.
+            var step = ch ? 86400 : 900;
+            var q = ch
+              ? 'sum by (app) (count_over_time({namespace="' + ns + '", app="' + app + '", level=~"error|fatal|critical"} |= `' + lit + '` [1d]))'
+              : 'sum by (app) (count_over_time({namespace="' + ns + '", app="' + app + '"} |= `' + lit + '` [15m]))';
             function iso(t) { return new Date(t * 1000).toISOString().replace(".000Z", "Z"); }
             var first = start - 8 * 86400, parts = [];
             for (var i = 0; i < 3; i++) {
               var s = first + i * 3 * 86400, e = s + 3 * 86400;
               parts.push({ start: iso(s), end: iso(e),
-                           q: "query=" + encodeURIComponent(q) + "&start=" + (s + 900) + "000000000&end=" + e + "000000000&step=900" });
+                           q: "query=" + encodeURIComponent(q) + "&start=" + (s + step) + "000000000&end=" + e + "000000000&step=" + step });
             }
-            return { first: first, parts: parts };
+            return { first: first, parts: parts, p: ch ? "otel_clickhouse" : "loki" };
           })()
       timeout: "30s"
     - id: part0
@@ -63,7 +72,7 @@ definition:
         start_time: "{{ Tasks.plan.output.data.parts[0].start }}"
         end_time: "{{ Tasks.plan.output.data.parts[0].end }}"
         limit: 5000
-        log_provider: loki
+        log_provider: "{{ Tasks.plan.output.data.p }}"
         log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
       timeout: "90s"
     - id: part1
@@ -75,7 +84,7 @@ definition:
         start_time: "{{ Tasks.plan.output.data.parts[1].start }}"
         end_time: "{{ Tasks.plan.output.data.parts[1].end }}"
         limit: 5000
-        log_provider: loki
+        log_provider: "{{ Tasks.plan.output.data.p }}"
         log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
       timeout: "90s"
     - id: part2
@@ -87,7 +96,7 @@ definition:
         start_time: "{{ Tasks.plan.output.data.parts[2].start }}"
         end_time: "{{ Tasks.plan.output.data.parts[2].end }}"
         limit: 5000
-        log_provider: loki
+        log_provider: "{{ Tasks.plan.output.data.p }}"
         log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
       timeout: "90s"
     - id: decide

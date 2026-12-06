@@ -2,7 +2,7 @@ schema: bee/v1
 name: log_error_fixer                   # canonical: snake_case, fixed forever
 display_name: Log Error Fixer
 version: 0.1.0
-description: Once a day, finds the error messages that started appearing in the logs of the namespaces you choose, works out why each one happens, lists each with the evidence, ready to become a ticket, and asks the code agent for a fix pull request where it can. Loki logs only for now.
+description: Once a day, finds the error messages that started appearing in the logs of the namespaces you choose, works out why each one happens, lists each with the evidence, ready to become a ticket, and asks the code agent for a fix pull request where it can. Reads Loki or ClickHouse (OTel) logs.
 author: { name: Nudgebee }
 
 install:
@@ -25,7 +25,7 @@ settings:
   log_store:
     type: string
     title: Log store
-    description: "`auto` reads the account's log store; `loki` reads Loki even when the account's default log store is another one. Only Loki is supported for now."
+    description: "`auto` reads the account's log store; `loki` or `otel_clickhouse` reads that store even when the account's default log store is another one. Loki and ClickHouse (OTel) logs are supported."
     default: "auto"
   repos:
     type: string

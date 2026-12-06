@@ -1,5 +1,0 @@
-name: "The account's log store is not Loki: the run says so and stops"
-trigger: fixtures/scheduled-run.json
-expect:
-  verdict: none
-  runs: [scan_errors]

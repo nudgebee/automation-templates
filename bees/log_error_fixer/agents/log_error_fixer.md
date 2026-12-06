@@ -37,7 +37,7 @@ an empty plan and say so in the summary.
    is `unsupported`, `short_retention` or `too_varied` stops there, and one that is `partial`
    confirms nothing today.
 2. **Confirm.** For each namespace with a good scan, run `confirm_signature` for at most 6
-   candidates, all in the same turn, and route each verdict as the skill says.
+   candidates, all in the same turn, with `log_store` and with `provider` set to the scan's `provider`, and route each verdict as the skill says.
 3. **Same cause.** Two `pending` errors of one app whose counts are within 2% of each other on the
    day and whose first day is the same are usually one failure logged twice: explain them
    together and report them as one finding (the first key's target): one `reported` entry for the
@@ -93,7 +93,7 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
  "evidence": [{"claim": "checkout logs `failed to reach payments-db` since 2026-12-03 (0 lines before, 412 yesterday)", "source": "confirm_signature payments/checkout 3f2a9c1b"}],
  "checked": [...], "findings": [...], "notes": [...], "metrics": [...], "plan": {...}}
 ```
-`stage`: `no_scope` without namespaces; `unsupported` when no namespace could be read (not Loki,
+`stage`: `no_scope` without namespaces; `unsupported` when no namespace could be read (not Loki or ClickHouse,
 too little history, or too many messages); `nothing_new` when no error is moved to `reported` this run;
 `found` when at least one is; `unsure` when every scan failed. `verdict`: `found` when at least one error is moved
 to `reported` this run, else `none`; re-stating errors reported on earlier runs is `none`.

@@ -12,18 +12,19 @@ The same message gets the same key every day. Use keys, never patterns, as plan 
 ## Reading `scan_errors`
 Its `result` is a JSON string. Parse it. Check these first, in this order, and stop for that
 namespace when one is set:
-- `unsupported`: the account's log store is not Loki. Say "logs for this account are in
-  <unsupported>; this task agent reads Loki only for now" and change nothing for the namespace.
-- `short_retention`: Loki has no lines for the namespace from the day before the day. Say "this Loki
-  keeps less than 2 days of logs for <namespace>; this task agent needs at least 2 days to tell a new
+- `unsupported`: the account's log store is neither Loki nor ClickHouse. Say "logs for this account
+  are in <unsupported>; this task agent reads Loki and ClickHouse logs only for now" and change
+  nothing for the namespace.
+- `short_retention`: the log store has no lines for the namespace from the day before the day. Say
+  "this log store keeps less than 2 days of logs for <namespace>; this task agent needs at least 2 days to tell a new
   error from an old one". Change nothing.
 - `too_varied`: too many different messages for one query (the log store's series limit). Say "too
   many different error messages in <namespace> to count; not supported yet". Change nothing.
 - `error`: a probe failed. Treat it as `partial`.
-- `history` is `short`: Loki keeps less than 9 days for the namespace, so the scan compared the day
-  with the day before, and `confirm_signature` sees only the days Loki keeps. Go on as usual, and say
-  once in the summary "Loki keeps less than 9 days of logs for <namespace>: an error that comes back
-  after a few quiet days may be reported as new".
+- `history` is `short`: the log store keeps less than 9 days for the namespace, so the scan compared
+  the day with the day before, and `confirm_signature` sees only the days kept. Go on as usual, and
+  say once in the summary "the log store keeps less than 9 days of logs for <namespace>: an error
+  that comes back after a few quiet days may be reported as new".
 - `partial`: a window failed. Confirm nothing for this namespace today; the 3-day window gives the
   next runs the same chance. Still re-state reported findings (see the plan rules).
 

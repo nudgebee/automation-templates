@@ -1,11 +1,16 @@
 # Counts one namespace's error messages on one day and on the day three days earlier, and picks the
 # messages that look new. Read tier (it only reads logs), so it runs without asking.
 #
-# How: Loki only in v1. A probe answers which log store serves the account, and a second probe whether
-# that store still has the namespace's lines from 8 days before the day (the confirm step reads 9 days).
-# Then 24 two-hour windows (12 for the day, 12 for three days earlier) each run one count query,
+# How: Loki or ClickHouse (OTel logs). A probe answers which log store serves the account, and a
+# second probe whether that store still has the namespace's lines from 8 days before the day (the
+# confirm step reads 9 days).
+# Loki: 24 two-hour windows (12 for the day, 12 for three days earlier) each run one count query,
 # grouped by app and by the JSON msg/message field. Every count range is a whole 15-minute block
 # with step=900: a range that crosses a block over-counts on a Loki that splits queries.
+# ClickHouse: the collector has already made a JSON line's message the line itself, so the count is
+# grouped by app and __line__ (the line's first 300 characters) over error-level lines. 48 one-hour
+# windows, each read as two 30-minute buckets: a point at t counts (t-30m, t], and the query's start
+# is the first bucket's end, so the two buckets cover the hour exactly once.
 # Each window's rows are reduced to (key, app, pattern, count): the pattern is the message with ids,
 # numbers, timestamps and addresses replaced by placeholders, and the key is an FNV-32 hash of app and
 # pattern. A failed window, or one that cannot be read, marks the result partial; the task agent then
@@ -13,14 +18,14 @@
 summary: Count a namespace's error messages on a day and three days earlier, and list the ones that look new.
 slug: log_error_fixer__scan_errors
 name: "Scan namespace error messages"
-description: "Counts the namespace's error log lines per app and message for one day and for the day three days earlier, and returns the messages seen at least min_count times on the day and never three days earlier. Loki only. Makes no change."
+description: "Counts the namespace's error log lines per app and message for one day and for the day three days earlier, and returns the messages seen at least min_count times on the day and never three days earlier. Loki or ClickHouse. Makes no change."
 version: 1.0.0
 definition:
   version: "v1"
   inputs:
     - { id: namespace, type: string, required: true, description: "Kubernetes namespace whose logs are read" }
     - { id: day, type: string, required: true, description: "The UTC day to scan, as YYYY-MM-DD (normally yesterday)" }
-    - { id: log_store, type: string, required: false, default: "auto", description: "auto uses the account's log store; loki forces Loki" }
+    - { id: log_store, type: string, required: false, default: "auto", description: "auto uses the account's log store; loki or otel_clickhouse forces that store" }
     - { id: min_count, type: number, required: false, default: 20, description: "Lines a message needs on the day to be a candidate" }
     - { id: skip, type: string, required: false, default: "[]", description: "JSON list of keys never to return as candidates (pending, reported, rejected)" }
     - { id: watch, type: string, required: false, default: "[]", description: "JSON list of keys whose count on the day is wanted" }
@@ -51,6 +56,12 @@ definition:
               return { w: w, start: iso(end - 7200), end: iso(end),
                        q: "query=" + encodeURIComponent(q) + "&start=" + s + "000000000&end=" + end + "000000000&step=900" };
             }
+            // ClickHouse: one hour as two 30-minute buckets, ending at end-30m and end.
+            var qc = 'sum by (app, __line__) (count_over_time({namespace="' + ns + '", level=~"error|fatal|critical"} [30m]))';
+            function winc(w, end) {
+              return { w: w, start: iso(end - 3600), end: iso(end),
+                       q: "query=" + encodeURIComponent(qc) + "&start=" + (end - 1800) + "000000000&end=" + end + "000000000&step=1800" };
+            }
             // With 9 days of history the day is compared with 3 days before it; with less, with the
             // day before it (a message that comes back after 2 or more quiet days then looks new).
             var full = [], short = [], plain = [];
@@ -62,14 +73,23 @@ definition:
               short.push(win("D1", e - 86400, qj));
               plain.push(win("D", e, qn));
             }
+            var cfull = [], cshort = [];
+            for (var j = 0; j < 24; j++) {
+              var e2 = start + 86400 - j * 3600;
+              cfull.push(winc("D", e2));
+              cfull.push(winc("D3", e2 - 3 * 86400));
+              cshort.push(winc("D", e2));
+              cshort.push(winc("D1", e2 - 86400));
+            }
             return { ns: ns, sel: sel, counts_full: full, counts_short: short, plain: plain,
+                     ch_full: cfull, ch_short: cshort,
                      day_start: iso(start), day_end: iso(start + 86400),
                      oldest_start: iso(start - 8 * 86400), oldest_end: iso(start - 7 * 86400),
                      before_start: iso(start - 86400), before_end: iso(start) };
           })()
       timeout: "30s"
 
-    # Which log store answers for this account. v1 reads Loki only.
+    # Which log store answers for this account: Loki and ClickHouse (OTel logs) are read.
     - id: probe
       type: observability.logs
       depends_on: [plan]
@@ -78,48 +98,71 @@ definition:
         query: "{{ Tasks.plan.output.data.sel }}"
         duration: "5m"
         limit: 1
-        log_provider: "{{ 'loki' if Inputs.log_store == 'loki' else '' }}"
+        log_provider: "{{ Inputs.log_store if Inputs.log_store in ['loki', 'otel_clickhouse'] else '' }}"
         log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
       timeout: "2m"
 
-    # Whether Loki still has this namespace's lines from 8 days before the day (full history: the
+    # Whether the store still has this namespace's lines from 8 days before the day (full history: the
     # confirm step reads 9 days), and failing that from the day before it (short history). With
     # neither, every message would look new. One line is enough.
     - id: retention
       type: observability.logs
       depends_on: [probe]
-      if: "{{ Tasks.probe.output is defined and Tasks.probe.output.metadata.provider == 'loki' }}"
+      if: "{{ Tasks.probe.output is defined and Tasks.probe.output.metadata.provider in ['loki', 'otel_clickhouse'] }}"
       failure_policy: { action: continue }
       params:
         query: "{{ Tasks.plan.output.data.sel }}"
         start_time: "{{ Tasks.plan.output.data.oldest_start }}"
         end_time: "{{ Tasks.plan.output.data.oldest_end }}"
         limit: 1
-        log_provider: loki
+        log_provider: "{{ Tasks.probe.output.metadata.provider }}"
         log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
       timeout: "1m"
 
     - id: retention_short
       type: observability.logs
       depends_on: [retention]
-      if: "{{ Tasks.probe.output is defined and Tasks.probe.output.metadata.provider == 'loki' }}"
+      if: "{{ Tasks.probe.output is defined and Tasks.probe.output.metadata.provider in ['loki', 'otel_clickhouse'] }}"
       failure_policy: { action: continue }
       params:
         query: "{{ Tasks.plan.output.data.sel }}"
         start_time: "{{ Tasks.plan.output.data.before_start }}"
         end_time: "{{ Tasks.plan.output.data.before_end }}"
         limit: 1
-        log_provider: loki
+        log_provider: "{{ Tasks.probe.output.metadata.provider }}"
         log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
       timeout: "1m"
+
+    # The windows for this store and history, each tagged with the store to read.
+    - id: pick
+      type: data.transform
+      depends_on: [retention_short]
+      if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 or Tasks.retention_short.output is defined and Tasks.retention_short.output.logs | length > 0 }}"
+      params:
+        scriptType: javascript
+        input: >-
+          {"p": {{ Tasks.probe.output.metadata.provider | to_json }},
+          "store": {{ Inputs.log_store | default("auto") | to_json }},
+          "full": {% if Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 %}true{% else %}false{% endif %},
+          "plan": {{ Tasks.plan.output.data | to_json }}}
+        expression: |
+          (function () {
+            var ch = data.p === "otel_clickhouse", P = data.plan;
+            var items = ch ? (data.full ? P.ch_full : P.ch_short) : (data.full ? P.counts_full : P.counts_short);
+            var src = data.store === "loki" ? "agent" : "";
+            function tag(w) { return { w: w.w, start: w.start, end: w.end, q: w.q, p: data.p, src: src }; }
+            // Plain-text error lines are a Loki-only question: ClickHouse counts every error line by its text.
+            return { items: items.map(tag), plain: ch ? [] : P.plain.map(tag), expected: items.length };
+          })()
+      timeout: "30s"
 
     - id: count
       type: core.foreach
       failure_policy: { action: continue }
-      depends_on: [retention_short]
+      depends_on: [pick]
       if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 or Tasks.retention_short.output is defined and Tasks.retention_short.output.logs | length > 0 }}"
       params:
-        items: "{% if Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 %}{{ Tasks.plan.output.data.counts_full | to_json }}{% else %}{{ Tasks.plan.output.data.counts_short | to_json }}{% endif %}"
+        items: "{{ Tasks.pick.output.data.items | to_json }}"
         item: win
         concurrency: 4
         tasks:
@@ -131,8 +174,8 @@ definition:
               start_time: "{{ LoopItem.win.start }}"
               end_time: "{{ LoopItem.win.end }}"
               limit: 5000
-              log_provider: loki
-              log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+              log_provider: "{{ LoopItem.win.p }}"
+              log_provider_source: "{{ LoopItem.win.src }}"
             timeout: "90s"
           - id: reduce
             type: data.transform
@@ -147,7 +190,7 @@ definition:
                   // logs: null; only a read that did not complete is a failed window.
                   if (data.st !== "COMPLETED" || !data.o) {
                     var err = String(data.err || "");
-                    return { w: data.w, failed: 1, too_varied: /maximum of series/.test(err) ? 1 : 0, err: err.slice(0, 200) };
+                    return { w: data.w, failed: 1, too_varied: /maximum of series|more than \d+ points/.test(err) ? 1 : 0, err: err.slice(0, 200) };
                   }
                   var NORM = [
                     [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>"],
@@ -176,7 +219,8 @@ definition:
                   var rows = data.o.logs || [];
                   for (var i = 0; i < rows.length; i++) {
                     var L = rows[i].labels || {}, n = Number(rows[i].message) || 0, app = L.app || "";
-                    var raw = L.msg || L.message || "";
+                    // Loki: the JSON msg/message field. ClickHouse: the line (its first 300 characters).
+                    var raw = L.msg || L.message || L.__line__ || "";
                     if (!raw) { nomsg[app] = (nomsg[app] || 0) + n; continue; }
                     var p = norm(raw), k = fnv(app + "|" + p);
                     if (!by[k]) by[k] = data.w === "D" ? [k, app, p, 0] : [k, 0];
@@ -196,10 +240,10 @@ definition:
     - id: plain
       type: core.foreach
       failure_policy: { action: continue }
-      depends_on: [retention_short]
-      if: "{{ Tasks.retention.output is defined and Tasks.retention.output.logs | length > 0 or Tasks.retention_short.output is defined and Tasks.retention_short.output.logs | length > 0 }}"
+      depends_on: [pick]
+      if: "{{ Tasks.pick.output is defined and Tasks.pick.output.data.plain | length > 0 }}"
       params:
-        items: "{{ Tasks.plan.output.data.plain | to_json }}"
+        items: "{{ Tasks.pick.output.data.plain | to_json }}"
         item: win
         concurrency: 4
         tasks:
@@ -211,8 +255,8 @@ definition:
               start_time: "{{ LoopItem.win.start }}"
               end_time: "{{ LoopItem.win.end }}"
               limit: 5000
-              log_provider: loki
-              log_provider_source: "{{ 'agent' if Inputs.log_store == 'loki' else '' }}"
+              log_provider: "{{ LoopItem.win.p }}"
+              log_provider_source: "{{ LoopItem.win.src }}"
             timeout: "90s"
           - id: reduce
             type: data.transform
@@ -239,7 +283,7 @@ definition:
     - id: decide
       type: data.transform
       depends_on: [count, plain]
-      # count and plain are skipped when the store is not Loki or keeps too little history; an if:
+      # count and plain are skipped when the store is not read or keeps too little history; an if:
       # lets this step run after a skipped one, so the answer always says why.
       if: "{{ Tasks.plan.output is defined }}"
       params:
@@ -252,6 +296,7 @@ definition:
           "probe": {% if Tasks.probe.output %}{"provider": {{ Tasks.probe.output.metadata.provider | default("") | to_json }}}{% else %}{"error": {{ Tasks.probe.error | default("probe failed") | to_json }}}{% endif %},
           "retention": {% if Tasks.retention.output %}{"lines": {{ Tasks.retention.output.logs | length }}}{% elif Tasks.retention.error %}{"error": {{ Tasks.retention.error | to_json }}}{% else %}null{% endif %},
           "retention_short": {% if Tasks.retention_short.output %}{"lines": {{ Tasks.retention_short.output.logs | length }}}{% elif Tasks.retention_short.error %}{"error": {{ Tasks.retention_short.error | to_json }}}{% else %}null{% endif %},
+          "expected": {% if Tasks.pick.output %}{{ Tasks.pick.output.data.expected }}{% else %}0{% endif %},
           "count": {% if Tasks.count.output %}{{ Tasks.count.output | to_json }}{% else %}[]{% endif %},
           "plain": {% if Tasks.plain.output %}{{ Tasks.plain.output | to_json }}{% else %}[]{% endif %}}
         expression: |
@@ -259,7 +304,7 @@ definition:
             var out = { day: data.day, partial: false };
             if (!data.probe || data.probe.error) { out.partial = true; out.error = "log store probe failed: " + String((data.probe || {}).error || "").slice(0, 200); return out; }
             out.provider = data.probe.provider || "";
-            if (out.provider !== "loki") { out.unsupported = out.provider || "unknown"; return out; }
+            if (out.provider !== "loki" && out.provider !== "otel_clickhouse") { out.unsupported = out.provider || "unknown"; return out; }
             if (!data.retention || data.retention.error) { out.partial = true; out.error = "retention check failed: " + String((data.retention || {}).error || "").slice(0, 200); return out; }
             if (data.retention.lines) out.history = "full";
             else if (!data.retention_short || data.retention_short.error) { out.partial = true; out.error = "retention check failed: " + String((data.retention_short || {}).error || "").slice(0, 200); return out; }
@@ -282,7 +327,9 @@ definition:
               if (r.w === "D") for (var a in (r.nomsg || {})) nomsg[a] = (nomsg[a] || 0) + r.nomsg[a];
             });
             if (out.too_varied) return out;
-            if (windows !== 24 || failed > 0) { out.partial = true; out.failed_windows = failed + (24 - windows); }
+            var expected = Number(data.expected) || 0;
+            if (!expected) { out.partial = true; out.error = "no count windows were planned"; return out; }
+            if (windows !== expected || failed > 0) { out.partial = true; out.failed_windows = failed + Math.max(0, expected - windows); }
             var plain = {};
             (data.plain || []).forEach(function (it) {
               var r; try { r = JSON.parse(it.rows); } catch (e) { r = { failed: 1 }; }

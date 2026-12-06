@@ -23,10 +23,12 @@ Spikes in errors that already existed are left to your error-log alerts.
 
 Before installing:
 - Set `namespaces` (at most 2).
-- The account's logs must be in Loki. With 9 days of logs kept, an error that comes back every few
+- The account's logs must be in Loki or in ClickHouse (OTel logs). With 9 days of logs kept, an error that comes back every few
   days is told apart from a new one; with 2 to 8 days, it may be reported as new, and the run says so.
 - Optional: a GitHub integration and `repos` pairs, e.g. `payments/checkout=acme/checkout`, for
   fix pull requests.
 
-Limits in this version: Loki only; error lines must be JSON with a `msg` or `message` field (plain
-text error lines are counted per app and listed, not split into messages).
+Limits in this version: Loki and ClickHouse only. On Loki, error lines must be JSON with a `msg` or
+`message` field (plain text error lines are counted per app and listed, not split into messages).
+On ClickHouse, error lines are the ones whose level is error, fatal or critical, and a message is
+the line's first 300 characters.
