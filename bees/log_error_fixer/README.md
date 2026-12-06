@@ -17,7 +17,8 @@ become a ticket:
    how to confirm it is fixed. **Create ticket** on a finding opens the ticket with that text.
 5. With a repository listed for the app and the cause in its code, asks the code agent for a fix
    pull request (at most 2 a day; it never merges, never changes CI configuration, and never
-   reopens a pull request a person closed).
+   reopens a pull request a person closed). A request that could not be opened (the day's limit
+   was reached, or the code agent failed) is asked for again on a later run, up to 3 times.
 6. Keeps each finding while its message is still logged, and clears it after 3 quiet days.
 
 Spikes in errors that already existed are left to your error-log alerts.

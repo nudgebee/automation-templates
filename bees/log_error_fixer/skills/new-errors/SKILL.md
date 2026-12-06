@@ -63,8 +63,11 @@ starts from the previous one):
  "pending":  {"<ns>": [{"k": "<key>", "a": "<app>", "l": "<literal>", "p": "<pattern, first 100 chars>", "n": <today>, "first": "<first_seen>", "d": [<the 9 daily counts>]}]},
  "carried":  {"<ns>": ["<key>", ...]},
  "rejected": {"<ns>": {"<key>": "<date rejected>"}},
- "reported": {"<ns>": [{"k": "<key>", "also": ["<key>"], "t": "<finding target>", "ti": "<finding title>", "s": "<severity>", "pr": "<pull request url or empty>", "nx": "<next>", "first": "<first_seen>", "n": <last count>, "quiet": 0, "cleared": false}]}}
+ "reported": {"<ns>": [{"k": "<key>", "also": ["<key>"], "t": "<finding target>", "ti": "<finding title>", "s": "<severity>", "pr": "<pull request url or empty>", "nx": "<next>", "first": "<first_seen>", "n": <last count>, "quiet": 0, "cleared": false,
+                        "fx": {"r": "<owner/name>", "w": "<file:line>", "c": "<cause, under 300 characters>", "tries": 0}}]}}
 ```
+`fx` is set only while a fix pull request is still to be asked for (it was capped, or its run
+failed); leave it out otherwise.
 Caps per namespace: `pending` 8, `carried` 10, `rejected` 40, `reported` 20. `also` holds the other
 keys of a same-cause error (usually empty). When `pending` is full, a new `new` verdict goes to
 `carried` and is confirmed again on a later run. When `carried` is over 10, keep the 10 with the

@@ -5,6 +5,8 @@
 # days can look new; this step reads 9 days to tell. Three 3-day calls run side by side, so each stays
 # well inside the 60-second limit of the cluster agent's Loki client. On ClickHouse the same three calls
 # count error-level lines only (as the scan did there), in one-day buckets.
+# Each call is tried a second time after 10 seconds: a busy log store can time out once and answer
+# the same query in a second or two.
 #
 # Verdicts:
 #   new        first seen in the last 3 days, and at least min_count lines on the day;
@@ -17,7 +19,7 @@ summary: Count one app's lines containing an error message's text on each of the
 slug: log_error_fixer__confirm_signature
 name: "Confirm a new error message"
 description: "Counts, for one app, the log lines containing the message's literal text on each of the 9 days ending with the day, and answers new, young, old, imprecise or error. Loki or ClickHouse. Makes no change."
-version: 1.0.0
+version: 1.0.1
 definition:
   version: "v1"
   inputs:
@@ -66,7 +68,7 @@ definition:
     - id: part0
       type: observability.logs
       depends_on: [plan]
-      failure_policy: { action: continue }
+      failure_policy: { action: continue, retry: { maximum_attempts: 2, initial_interval: 10s } }
       params:
         query: "{{ Tasks.plan.output.data.parts[0].q }}"
         start_time: "{{ Tasks.plan.output.data.parts[0].start }}"
@@ -78,7 +80,7 @@ definition:
     - id: part1
       type: observability.logs
       depends_on: [plan]
-      failure_policy: { action: continue }
+      failure_policy: { action: continue, retry: { maximum_attempts: 2, initial_interval: 10s } }
       params:
         query: "{{ Tasks.plan.output.data.parts[1].q }}"
         start_time: "{{ Tasks.plan.output.data.parts[1].start }}"
@@ -90,7 +92,7 @@ definition:
     - id: part2
       type: observability.logs
       depends_on: [plan]
-      failure_policy: { action: continue }
+      failure_policy: { action: continue, retry: { maximum_attempts: 2, initial_interval: 10s } }
       params:
         query: "{{ Tasks.plan.output.data.parts[2].q }}"
         start_time: "{{ Tasks.plan.output.data.parts[2].start }}"
