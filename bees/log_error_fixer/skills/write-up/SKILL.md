@@ -70,3 +70,6 @@ has tests for this code. Do not change CI configuration.
 In the pull request description, say what the error was, its cause, what the change does, and how
 to confirm it is fixed (no "<literal>" lines from <app> for 3 days after deploy).
 ```
+When asking again for a reported error (its `fx`), `Where` and `Cause` come from `fx`, the error
+text is yesterday's `watch_patterns[key]`, and `Evidence` is yesterday's count; `<literal>` is that
+pattern's longest plain-text run.

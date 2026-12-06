@@ -75,12 +75,25 @@ an empty plan and say so in the summary.
    the search for open pull requests in the repository (any author) mentioning the app and the
    literal finds none. Run `open_fix_pr` with `repo`, `plan_key` = `lef-<namespace>-<key>`,
    `namespace`, `workload` = the app, `max_prs_per_day`, and the goal the write-up skill gives.
-   At most 2 a run. Its `status`:
+   At most 2 a run, errors explained this run first, then the ones asked for again (below). Its
+   `status`:
    - `opened` or `exists`: put `pr_url` in the finding's `link`, the note's links and the entry's
-     `pr`; `state` = `planned`, `next` = `review`.
+     `pr`; `state` = `planned`, `next` = `review`. Drop the entry's `fx`.
    - `declined`: a person closed it unmerged. Never ask again for this error; say so in the detail.
-   - `capped`: the day's pull requests are used up; try on a later run.
-   - `held` or `none`: no pull request; say why in the detail (`reason`).
+     Drop `fx`.
+   - `capped`: the day's pull requests are used up. Keep the request in the entry's `fx` (the
+     new-errors skill gives its shape) so a later run asks again.
+   - The run failed or timed out, with no `status`: keep the request in `fx` the same way, and add 1
+     to `fx.tries`.
+   - A person turned the request down when asked: drop `fx`, and say so in the detail.
+   - `held` or `none`: no pull request; say why in the detail (`reason`). Drop `fx`.
+
+   **Asking again.** A `reported` entry with `fx`, not `cleared`, whose error was logged yesterday
+   (`watch[key] > 0`) and whose `fx.tries` is under 3, is asked for again when the conditions above
+   still hold: run `open_fix_pr` with `repo` = `fx.r`, the same `plan_key`, and the goal the write-up
+   skill gives, built from `fx.w` (where), `fx.c` (cause), yesterday's count and the scan's
+   `watch_patterns[key]`. At 3 tries, drop `fx` and say in the detail that the pull request could not
+   be opened. An error not logged yesterday keeps its `fx` and waits.
 6. **Reported errors.** For each `reported` entry, follow the skill's "Reported errors" rules: re-state
    its finding, count it quiet, or clear it.
 7. **Write it down.** `findings`: one per reported error still being re-stated, plus the ones

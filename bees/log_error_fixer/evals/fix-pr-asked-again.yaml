@@ -1,0 +1,5 @@
+name: "A fix pull request whose run failed is asked for again on a later run while the error is still logged"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors, open_fix_pr]

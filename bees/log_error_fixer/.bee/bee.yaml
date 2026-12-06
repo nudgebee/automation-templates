@@ -1,7 +1,7 @@
 schema: bee/v1
 name: log_error_fixer                   # canonical: snake_case, fixed forever
 display_name: Log Error Fixer
-version: 0.1.0
+version: 0.1.1
 description: Once a day, finds the error messages that started appearing in the logs of the namespaces you choose, works out why each one happens, lists each with the evidence, ready to become a ticket, and asks the code agent for a fix pull request where it can. Reads Loki or ClickHouse (OTel) logs.
 author: { name: Nudgebee }
 
