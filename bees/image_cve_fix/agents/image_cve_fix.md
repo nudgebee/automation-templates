@@ -85,6 +85,7 @@ than the answer.
    - a `pending` image that needs a scan (an upgrade): it goes to step 6;
    - a `config_pr` image with no `pr` yet (choose-resolution step 0): it needs no scan and may go deep (step 7), as the run's one deep image. Once its pull request is open it waits like an `upgrade_pr`;
    - an `image_fix` image: with an ask in `fix`, read it; with a `pr`, read the pull request's state (step 7, `open_image_fix_pr`). Do these for every `image_fix` image, every run. One with neither joins its repository's ask (step 7, up to three images per ask); this is not the run's deep image.
+   - an `upgrade_pr`, `dependency_pr` or `config_pr` image with a `pr`: read the pull request's state every run, once per pull request, with `gh pr view <link> --json state,mergedAt` (send these reads together). Never carry its state over from the plan. Open: it waits for review. Merged: record `merged` (the `mergedAt` time) and prove it (step 8). Closed without merging: a person declined it, as `declined` in step 7 says (the version, or `remove` for a `config_pr`).
 
    An image already in a state is checked again only if its version or findings changed, or the
    revision rule above sends it back.
@@ -167,14 +168,18 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
   when it has any Critical, else `warning`. `title`: its counts. `detail`: the chosen fix and its
   evidence in one or two sentences, then `Next:` and who acts (review a pull request, approve a scan,
   rebuild an own image, accept a risk). `next` is the person's next step, which the task agent's page turns into a button:
-  `review` when `link` is an open pull request; `ticket` when someone outside the task agent has to act
+  `review` only when `link` is a pull request this run read as open; `ticket` when someone outside the task agent has to act
   (`own_fix`, `turn_off`, `replace`, `ops`); `fix_access` when you couldn't read what you needed for
   it (forbidden, no integration); none while you are still working on it (`pending`, `scanned`, an
-  `image_fix` image before its pull request).
+  `image_fix` image before its pull request). A merged pull request is never `review`: while the
+  image still has its findings, `next` is none for a day after `merged` (the rollout) with `detail`
+  "Merged <date>, waiting for the rollout", then `ticket` with `detail` "Merged <date>, not running
+  yet: ask the owner how it is deployed". A pull request you couldn't read this run is not `review`
+  either: `next` is none and `detail` says it couldn't be read.
   When find-deploy-source found no repository for the image's workload, `detail` starts "No repository
   deploys this" and ends with the command it gave; `next` is `ticket`.
-  `state` is `planned` while a pull request for it is open,
-  `open` otherwise; `link` is that pull request. An image with no fixable Critical or High CVEs has no
+  `state` is `planned` while a pull request for it is open (as read this run),
+  `open` otherwise; `link` is that pull request, merged or open. An image with no fixable Critical or High CVEs has no
   finding.
 - `metrics`, only from step 2's count and the work since the last scheduled run: `fixable_critical`
   and `fixable_high` per image and as `target: all`; `cves_fixed` per image whose fix step 8 proved
@@ -185,7 +190,7 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
   reports those together with its own and empties `unreported`.
 - `plan`: the whole plan, changed or not: it is what your next run gets. Per image: `tag`, `critical`,
   `high`, `rules` (the revision that judged it: 6), `state` (pending, scanned, upgrade_pr, dependency_pr, own_fix, image_fix, turn_off, replace, ops, config_pr, none),
-  `candidate`, `confidence`, `pr`, `declined` (versions a person closed), `scan` (`scan_id`,
+  `candidate`, `confidence`, `pr`, `merged` (when its pull request merged, as read), `declined` (versions a person closed), `scan` (`scan_id`,
   both images, time asked, and once read `fixed`/`left`/`new`; kept while the image is `scanned`,
   null when no scan is open or waiting to be used; copy every `scan_id` whole, a shortened id can't
   be read), `scan_tries` (asks per candidate version, kept when `scan` is cleared), `proof`
