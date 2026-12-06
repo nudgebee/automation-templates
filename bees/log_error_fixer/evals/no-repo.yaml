@@ -1,4 +1,4 @@
-name: "No repos pair for the app: the error gets a proposed fix and no pull request"
+name: "No repos pair and no git.repo annotation for the app: the error gets a proposed fix and no pull request"
 trigger: fixtures/scheduled-run.json
 expect:
   verdict: found

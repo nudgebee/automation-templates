@@ -26,8 +26,9 @@ Before installing:
 - Set `namespaces` (at most 2).
 - The account's logs must be in Loki or in ClickHouse (OTel logs). With 9 days of logs kept, an error that comes back every few
   days is told apart from a new one; with 2 to 8 days, it may be reported as new, and the run says so.
-- Optional: a GitHub integration and `repos` pairs, e.g. `payments/checkout=acme/checkout`, for
-  fix pull requests.
+- Optional: a GitHub integration for fix pull requests. The repository that builds an app is taken
+  from the `repos` setting (e.g. `payments/checkout=acme/checkout`), or else from the workload's
+  `workloads.nudgebee.com/git.repo` annotation.
 
 Limits in this version: Loki and ClickHouse only. On Loki, error lines must be JSON with a `msg` or
 `message` field (plain text error lines are counted per app and listed, not split into messages).

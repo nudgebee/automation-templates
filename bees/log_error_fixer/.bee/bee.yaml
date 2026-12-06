@@ -30,7 +30,7 @@ settings:
   repos:
     type: string
     title: Repositories
-    description: "Comma-separated `namespace/app-prefix=owner/repo` pairs naming the repository that builds an app, e.g. `payments/checkout=acme/checkout`. An error in an app with no pair gets a proposed fix but no pull request."
+    description: "Comma-separated `namespace/app-prefix=owner/repo` pairs naming the repository that builds an app, e.g. `payments/checkout=acme/checkout`. A pair wins over the workload's `workloads.nudgebee.com/git.repo` annotation; an app with neither gets a proposed fix but no pull request."
     default: ""
   min_count:
     type: number

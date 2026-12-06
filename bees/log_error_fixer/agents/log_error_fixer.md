@@ -47,13 +47,23 @@ an empty plan and say so in the summary.
    DaemonSets, Jobs or CronJobs with that app label or name). When nothing of it is left, the lines
    came from a workload that is gone (a one-off or test pod): do not report it; move the entry to
    `rejected`, count it in `dropped_signatures`, and name it in the summary ("<app> is no longer
-   running"). For each error whose app still runs:
+   running"). In the same check, read the annotations of the app's workload and of its pod template.
+   The app's **repository** is, in this order:
+   - the pair in `repos` for this namespace whose app prefix is the longest start of the app's name;
+   - else the workload's `workloads.nudgebee.com/git.repo` annotation. Use it only when it names a
+     github.com repository (`https://github.com/<owner>/<name>`, with or without `.git`, or
+     `git@github.com:<owner>/<name>.git`), and pass it on as `<owner>/<name>`.
+     `workloads.nudgebee.com/git.hash`, when set, is the commit the app runs: read the code at that
+     commit when you can. Never use `ci.nudgebee.com/git.repo`: it names the repository that deploys
+     the app (charts and values), not the one that builds it;
+   - else none: the error gets a proposed fix and no pull request.
+   Say in the note where the repository came from (the `repos` setting or the annotation).
+   For each error whose app still runs:
    - read up to 20 of its lines on the day with `logs_execute_v2` (the namespace, the app, and the
      literal as a line filter), and the lines just before the first one when they say more;
    - check the workload with `kubectl_execute` (`get`, `describe`, recent events) when the error
      points at the cluster (a missing secret, a refused connection, a failed probe);
-   - when the app has a pair in `repos` (the pair for this namespace whose app prefix is the longest
-     start of the app's name), find where the error is logged in that repository with
+   - when the app has a repository, find where the error is logged in it with
      `github_execute` (code search for the literal, then read the function), and read the code at
      the stack frame when the lines carry one.
    Then write the finding and note as the write-up skill says, and move the entry from `pending` to
@@ -61,7 +71,7 @@ an empty plan and say so in the summary.
    what is unknown; it is still reported. Never guess a cause. Errors you did not reach stay in
    `pending`; say how many in the summary.
 5. **Fix pull request.** Only when all hold: `open_prs` is true, `open_fix_pr` is among your
-   automations, the app has a pair in `repos`, the cause is a line of code in that repository, and
+   automations, the app has a repository (step 4), the cause is a line of code in that repository, and
    the search for open pull requests in the repository (any author) mentioning the app and the
    literal finds none. Run `open_fix_pr` with `repo`, `plan_key` = `lef-<namespace>-<key>`,
    `namespace`, `workload` = the app, `max_prs_per_day`, and the goal the write-up skill gives.

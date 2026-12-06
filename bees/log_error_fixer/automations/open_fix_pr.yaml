@@ -11,7 +11,7 @@ version: 1.0.0
 definition:
   version: "v1"
   inputs:
-    - { id: repo, type: string, required: true, description: "Repository as owner/name, from the repos setting" }
+    - { id: repo, type: string, required: true, description: "Repository as owner/name, from the repos setting or the workload's git.repo annotation" }
     - { id: plan_key, type: string, required: true, description: "lef-<namespace>-<key>: one pull request per error" }
     - { id: goal, type: string, required: true, description: "What the code agent must fix: the error text, where it is logged, the cause found and the evidence, written as the write-pr skill says" }
     - { id: namespace, type: string, required: true, description: "Namespace the error comes from" }
