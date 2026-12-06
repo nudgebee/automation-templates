@@ -38,8 +38,8 @@ The current date and time are in your instructions. Work in IST (UTC+5:30).
 - **E** is today's date in IST.
 - **Working day**: a date whose weekday is in `working_days`.
 - **Not a working day:** if E is not a working day, do nothing. Answer with verdict `skipped`, empty `findings`
-  and `metrics`, and the plan unchanged. `checked`: on a scheduled run (Morning or Close), all five checks for
-  every roster member (see **Clearing the day** below); on a run by hand, empty.
+  and `metrics`, and the plan unchanged. `checked`: on a scheduled run (Morning or Close), the cleared checks
+  for every roster member (see **Clearing the day** below); on a run by hand, empty.
 
 ## Out of office
 A person is out of office (OOO) on E when:
@@ -71,10 +71,12 @@ summary reads the week's answers themselves, never the plan.
 ## Clearing the day
 The dashboard keeps one row per person and check for every day a run happens, and a check no run has
 cleared stays as it was, so yesterday's update and warnings would show again under today's date. A
-**scheduled** Morning run, and a scheduled run on a day that isn't a working day, therefore list all five
-checks for every roster member in `checked`, with no findings: each day then shows only what that day's
-Close found. A run **by hand** never does this (it may come after tonight's Close, and would wipe it):
-its `checked` stays empty unless it is a Close.
+**scheduled** Morning run, and a scheduled run on a day that isn't a working day, therefore list four checks
+for every roster member in `checked`, with no findings: `done`, `no_reply`, `not_delivered` and
+`weekly_summary`. Each day then shows only the updates and warnings that day's Close found. `blocker` is
+never cleared this way: an open blocker is still open on the next day, and clearing it would restart it.
+A run **by hand** never clears (it may come after tonight's Close, and would wipe it): its `checked` stays
+empty unless it is a Close.
 
 ## Ask (morning, E is a working day)
 If the plan already has `asked` for E, an earlier run asked: do nothing more, unless a run by hand asks you to ask
@@ -93,16 +95,19 @@ The run keeps going for hours while people answer. Its answer says it is waiting
 `workflow_id` and `execution_id`. That is expected, not a failure. Store `{workflow_id, execution_id, slack_ids}`
 under `asked[E]`, both ids exactly as `ask_all` returned them.
 
-Ask writes no findings or metrics: `findings` and `metrics` are empty. `checked` is all five checks for every
-roster member on the scheduled Morning run, and empty on a run by hand (**Clearing the day**). Verdict `asked`.
-If an earlier run already asked for E, the scheduled Morning run still lists them.
+Ask writes no findings or metrics: `findings` and `metrics` are empty. `checked` is the four cleared checks for
+every roster member on the scheduled Morning run, and empty on a run by hand (**Clearing the day**). Verdict
+`asked`. If an earlier run already asked for E, the scheduled Morning run still lists them. For example, with
+roster `alice`: `"checked": [{"target": "alice", "check": "done"}, {"target": "alice", "check": "no_reply"},
+{"target": "alice", "check": "not_delivered"}, {"target": "alice", "check": "weekly_summary"}]`.
 
 ## Close (23:45 IST, E is a working day)
-1. **No `asked` for E** (the morning run didn't happen): write no findings or metrics.
-   Verdict `none`, and say why in `summary`.
-2. **Find the day's runs:** `workflow_executions` with `id` = `asked[E].workflow_id` and `limit` 20 (the weekly
-   summary reads the same list) (the workflow's ID, never
-   the automation's name `ask_all`; if the message gives a workflow ID, use it when the plan has none). Keep
+1. **No `asked` for E** (the morning run didn't happen): write no findings or metrics for E. Verdict `none`,
+   and say why in `summary`. If E is the last working day of its week, still write the weekly summary
+   (step 5) from the week's earlier runs, using the workflow ID of any day in `asked`.
+2. **Find the day's runs:** `workflow_executions` with `id` = `asked[E].workflow_id` (the workflow's ID, never
+   the automation's name `ask_all`; if the message gives a workflow ID, use it when the plan has none) and
+   `limit` 20; the weekly summary reads the same list. Keep
    every run whose `start_time` falls on E in IST: the morning run, plus any run by hand that asked people again.
    Always include `asked[E].execution_id`. If the listing fails, use just `asked[E].execution_id` and say so in
    `summary`.
@@ -158,8 +163,9 @@ If an earlier run already asked for E, the scheduled Morning run still lists the
        finished that no later answer says is done. Leave the section out when there is none.
      - **Blockers**: the ones still open in `plan.blockers` after today, with their `since` date, or `none`.
      - The last line counts the week: asked = working days this week they were in an `ask_all` run and the
-       question reached them (not `not_delivered`, not OOO); replied = those where `done_status` is
-       `answered`. Name the missed days and any OOO days.
+       question reached them (not `not_delivered`); replied = those where `done_status` is `answered`. A day
+       whose first answer said they were out of office counts as neither, and its text is not work done.
+       Name the missed days.
      - Someone with no reply all week: `No update this week.`, the blockers line and the count line.
    - Only on that one Close; a Close of the same E run again by hand writes it again.
 

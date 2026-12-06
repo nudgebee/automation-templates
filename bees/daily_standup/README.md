@@ -32,8 +32,8 @@ close reads every run of that day, so an answer to the second ask counts.
 
 The **Daily standup** dashboard shows every update word for word (latest first), each person's attendance
 (days asked, days replied, and days out of office), one row per person not replying, questions not
-delivered, open blockers, and weekly summaries. Each day shows only what that day's close recorded: a day
-off, or the morning before the close, has no rows. Long updates in the channel fold behind "Show more".
+delivered, open blockers, and weekly summaries. Updates and warnings show only on the day whose close
+recorded them, never again on a day off or the next morning; open blockers show every day until resolved. Long updates in the channel fold behind "Show more".
 
 ## Setup
 - **Team**: `name:slack_member_id` per person, comma-separated.

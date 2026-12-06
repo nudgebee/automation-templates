@@ -88,8 +88,8 @@ memory:
 
 # One row a day per (person, check). Every person's checks are in `checked` on every run that
 # closes a day, so a check with nothing to say that day is ok. The scheduled morning run, and a
-# scheduled run on a day that isn't a working day, list them too with no findings, so a day never
-# shows the day before's update or warnings again.
+# scheduled run on a day that isn't a working day, list every check but `blocker` with no findings,
+# so a day never shows the day before's update or warnings again; an open blocker stays open.
 # Metrics are per person and dated by the run, which closes that same day's standup.
 findings:
   checked_field: checked
