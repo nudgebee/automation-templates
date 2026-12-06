@@ -14,8 +14,9 @@ On each working day:
    dashboard who replied, who didn't and who was out of office, and each person's update: what they got
    done, what they're working on, and their blockers. It posts nothing to Slack. A blocker stays open
    until the person says it's resolved.
-3. **On the week's last working day, sums up the week** on the dashboard: 2 to 3 lines per person,
-   and how many days each person replied.
+3. **On the week's last working day, sums up the week** on the dashboard, once: for each person it reads
+   every update of the week (not just the latest) and writes what they got done grouped by area, what is
+   still in progress, open blockers, and how many of the days they were asked they replied.
 
 **Out of office:** a person answers the first question with "ooo until <date>", or an admin lists planned leave in the **Out
 of office** setting. Out-of-office days are not counted as missed, and the person isn't asked.
@@ -24,14 +25,15 @@ of office** setting. Out-of-office days are not counted as missed, and the perso
 flagged on the task agent's page.
 
 **Not delivered:** if a person's question can't be sent (a wrong Slack member ID, say), that day isn't counted
-as missed. They're listed with the reason under **Not replying** so an admin can fix the setting.
+as missed. They're listed with Slack's reason under **Questions not delivered** so an admin can fix the setting.
 
 **Asking again:** run the task agent by hand and ask it to ask someone again ("ask alice again"). The 23:45
 close reads every run of that day, so an answer to the second ask counts.
 
 The **Daily standup** dashboard shows every update word for word (latest first), each person's attendance
-(days asked, days replied, and days out of office), the people not replying, open
-blockers, and weekly summaries. Long updates in the channel fold behind "Show more".
+(days asked, days replied, and days out of office), one row per person not replying, questions not
+delivered, open blockers, and weekly summaries. Each day shows only what that day's close recorded: a day
+off, or the morning before the close, has no rows. Long updates in the channel fold behind "Show more".
 
 ## Setup
 - **Team**: `name:slack_member_id` per person, comma-separated.
@@ -40,6 +42,5 @@ blockers, and weekly summaries. Long updates in the channel fold behind "Show mo
 
 ## Limits
 - One time zone (IST) and fixed times (10:00 ask, 23:00 deadline, 23:45 close) for the whole team. No reminders yet.
-- Between 10:00 and 23:45 a person's dashboard row for the day still shows the previous day's update;
-  it is replaced when the day closes.
+- A day's updates appear on the dashboard at the 23:45 close, not as people answer.
 - Answers after the deadline (23:00, or 23:30 for the last two questions) are not collected for that day.

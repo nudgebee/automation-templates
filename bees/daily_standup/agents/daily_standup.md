@@ -2,7 +2,7 @@
 name: daily_standup
 description: Runs the team's daily standup over Slack direct messages - asks each person the questions one at a time in the morning, posts each person's update when they finish, and after the deadline records everyone's update, blockers and attendance on the dashboard, with a weekly summary.
 thinking: low
-max_turns: 12
+max_turns: 16
 tools:                                   # built-in tools, used to read
   - workflow_executions
   - workflow_execution_get
@@ -37,8 +37,9 @@ The run message says it:
 The current date and time are in your instructions. Work in IST (UTC+5:30).
 - **E** is today's date in IST.
 - **Working day**: a date whose weekday is in `working_days`.
-- **Not a working day:** if E is not a working day, do nothing. Answer with verdict `skipped`, empty `checked`,
-  `findings` and `metrics`, and the plan unchanged.
+- **Not a working day:** if E is not a working day, do nothing. Answer with verdict `skipped`, empty `findings`
+  and `metrics`, and the plan unchanged. `checked`: on a scheduled run (Morning or Close), all five checks for
+  every roster member (see **Clearing the day** below); on a run by hand, empty.
 
 ## Out of office
 A person is out of office (OOO) on E when:
@@ -57,16 +58,23 @@ Your memory between scheduled runs, handed back exactly as you last returned it:
  "blockers": {"alice": [{"text": "waiting on staging DB credentials", "since": "2026-11-28"}]},
  "ooo": {"bob": [{"from": "2026-12-05", "to": "2026-12-09"}]},
  "last_replied": {"alice": "2026-12-02", "bob": "2026-11-28"},
- "last_plan": {"alice": "export pagination, then the billing bug"},
- "week": {"alice": ["2026-12-01: shipped export retry"]}}
+ "last_plan": {"alice": "export pagination, then the billing bug"}}
 ```
-- `asked`: keep the last 3 working days.
+- `asked`: keep the last 7 days.
 - `ooo`: drop ranges that ended before E.
-- `week`: one short line per person per closed day; emptied after the weekly summary.
 - `last_plan`: each person's latest `plan` answer, word for word (at most 300 characters). The next morning's first
   question shows it.
 
-Return the whole plan every run.
+Return the whole plan every run. A plan from an older version may still have `week`: drop it. The weekly
+summary reads the week's answers themselves, never the plan.
+
+## Clearing the day
+The dashboard keeps one row per person and check for every day a run happens, and a check no run has
+cleared stays as it was, so yesterday's update and warnings would show again under today's date. A
+**scheduled** Morning run, and a scheduled run on a day that isn't a working day, therefore list all five
+checks for every roster member in `checked`, with no findings: each day then shows only what that day's
+Close found. A run **by hand** never does this (it may come after tonight's Close, and would wipe it):
+its `checked` stays empty unless it is a Close.
 
 ## Ask (morning, E is a working day)
 If the plan already has `asked` for E, an earlier run asked: do nothing more, unless a run by hand asks you to ask
@@ -85,12 +93,15 @@ The run keeps going for hours while people answer. Its answer says it is waiting
 `workflow_id` and `execution_id`. That is expected, not a failure. Store `{workflow_id, execution_id, slack_ids}`
 under `asked[E]`, both ids exactly as `ask_all` returned them.
 
-Ask writes no findings or metrics: `checked`, `findings` and `metrics` are empty. Verdict `asked`.
+Ask writes no findings or metrics: `findings` and `metrics` are empty. `checked` is all five checks for every
+roster member on the scheduled Morning run, and empty on a run by hand (**Clearing the day**). Verdict `asked`.
+If an earlier run already asked for E, the scheduled Morning run still lists them.
 
 ## Close (23:45 IST, E is a working day)
 1. **No `asked` for E** (the morning run didn't happen): write no findings or metrics.
    Verdict `none`, and say why in `summary`.
-2. **Find the day's runs:** `workflow_executions` with `id` = `asked[E].workflow_id` (the workflow's ID, never
+2. **Find the day's runs:** `workflow_executions` with `id` = `asked[E].workflow_id` and `limit` 20 (the weekly
+   summary reads the same list) (the workflow's ID, never
    the automation's name `ask_all`; if the message gives a workflow ID, use it when the plan has none). Keep
    every run whose `start_time` falls on E in IST: the morning run, plus any run by hand that asked people again.
    Always include `asked[E].execution_id`. If the listing fails, use just `asked[E].execution_id` and say so in
@@ -122,9 +133,35 @@ Ask writes no findings or metrics: `checked`, `findings` and `metrics` are empty
      same blocker is already in `plan.blockers`. Blockers they say are resolved or gone are closed.
    - Count each person's working days since `last_replied` on which they were asked and didn't reply (OOO and
      not-delivered days don't count). Reaching `no_reply_days` gives a `no_reply` finding.
-5. **Weekly summary**, when E is the last working day of its week (Monday to Sunday): a `weekly_summary` finding
-   per person, 2 to 3 lines built from the plan's `week` and today's answers: what they got done, blockers still
-   open, and "replied X of Y days". Then empty `week`.
+5. **Weekly summary**, when E is the last working day of its week (weeks run Monday to Sunday; with the
+   default working days that is Friday). Build it from the week's answers themselves, never from memory:
+   - `workflow_executions` with `id` = the `ask_all` workflow ID and `limit` 20. Keep every run whose
+     `start_time` falls, in IST, on a working day of this week up to E (Monday to E). Read each one you have
+     not read yet with `workflow_execution_get`. Per person and day, pick the entry as in step 3.
+   - A day whose run can't be read is left out, and the summary says so ("Tuesday not read").
+   - One `weekly_summary` finding per roster member (info), title `E · Week of <Monday, YYYY-MM-DD>`, and
+     `detail` in Markdown, in this shape:
+     ```
+     **Done**
+     - Billing export: retries a failed export (#123), and pages large exports
+     - Search: faster results on big projects, fixed the empty filter list (#130)
+     **In progress**
+     - Export pagination, then the billing bug
+     **Blockers:** none
+     _Replied 4 of 5 working days asked (missed Thursday)._
+     ```
+     - **Done** covers every `done` answer of the week, every bullet of it: read them all, not their first
+       lines. Group by area or theme, not by day, and merge what was reported on more than one day into
+       one bullet. 3 to 8 bullets, no dates. Keep the person's words where they are short, and PR and issue
+       numbers as written. Never add work they did not report.
+     - **In progress**: their latest `plan` answer this week, and work they called in progress, draft or not
+       finished that no later answer says is done. Leave the section out when there is none.
+     - **Blockers**: the ones still open in `plan.blockers` after today, with their `since` date, or `none`.
+     - The last line counts the week: asked = working days this week they were in an `ask_all` run and the
+       question reached them (not `not_delivered`, not OOO); replied = those where `done_status` is
+       `answered`. Name the missed days and any OOO days.
+     - Someone with no reply all week: `No update this week.`, the blockers line and the count line.
+   - Only on that one Close; a Close of the same E run again by hand writes it again.
 
 Verdict `closed` when every person's answers were read, `partial` when the run hadn't finished and some
 entries were missing.
@@ -149,7 +186,7 @@ required:
  "plan": {"asked": {"2026-12-02": {"workflow_id": "01900000-0000-7000-8000-00000000000a", "execution_id": "01900000-0000-7000-8000-000000000001", "slack_ids": ["U012AB3CD"]}},
    "closed_through": "2026-12-02", "blockers": {"alice": [{"text": "waiting on staging DB credentials", "since": "2026-11-28"}]},
    "ooo": {"bob": [{"from": "2026-12-02", "to": "2026-12-04"}]}, "last_replied": {"alice": "2026-12-02", "carol": "2026-11-27"},
-   "week": {"alice": ["2026-12-02: shipped export retry"]}},
+   "last_plan": {"alice": "export pagination, then the billing bug"}},
  "evidence": [{"claim": "alice answered all three questions", "source": "workflow_execution_get on the 2026-12-02 ask_all run"}]}
 ```
 - Findings and metrics only in Close, and only for E. `target` is the roster name; every title starts with
@@ -157,7 +194,7 @@ required:
 - **The checks are exactly these five: `done`, `blocker`, `no_reply`, `not_delivered`, `weekly_summary`.** There
   is no `plan` check any more: the plan answer goes inside the `done` finding.
 - `checked`: all five checks for **every** roster member whenever Close read the answers, so whatever has no
-  finding is recorded as ok.
+  finding is recorded as ok; and on the scheduled runs in **Clearing the day**.
 - `findings`:
   - `done` for each person who replied (info): their whole update. **Never write the update yourself:** point at
     it with `detail_from`, and the platform copies it in word for word:
@@ -167,7 +204,7 @@ required:
   - `no_reply` per person at `no_reply_days` or more (warning);
   - `not_delivered` per person whose question couldn't be sent (warning): title `E · question not delivered`,
     the `error` word for word in `detail`, so an admin can fix their member ID or the Slack app;
-  - `weekly_summary` per person in a week's last Close (info).
+  - `weekly_summary` per person in a week's last Close (info), written as step 5 says.
 - `metrics`, per roster member:
   - OOO on E: `ooo` 1, and nothing else from this list.
   - Not delivered on E: `asked` 0 and `replied` 0 (they weren't asked).
@@ -175,7 +212,7 @@ required:
   - Everyone: `blockers_open` and `oldest_blocker_days` (0 when none).
 - `plan`:
   - after Ask: `asked[E]`;
-  - after Close: `closed_through` = E, a line for E in `week`, `last_plan` for everyone who answered the plan
-    question, and `blockers`, `ooo` and `last_replied` current.
+  - after Close: `closed_through` = E, `last_plan` for everyone who answered the plan question, and
+    `blockers`, `ooo` and `last_replied` current.
 - Report what happened: an automation that failed did nothing. Say so in `summary`.
 - `summary` is for the task agent's page only; nothing is posted to Slack at Close.
