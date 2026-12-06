@@ -1,0 +1,129 @@
+schema: bee/v1
+name: log_error_fixer                   # canonical: snake_case, fixed forever
+display_name: Log Error Fixer
+version: 0.1.0
+description: Once a day, finds the error messages that started appearing in the logs of the namespaces you choose, works out why each one happens, lists each with the evidence, ready to become a ticket, and asks the code agent for a fix pull request where it can. Reads Loki or ClickHouse (OTel) logs.
+author: { name: Nudgebee }
+
+install:
+  account_types: [k8s]
+  scope: [account]
+
+integrations:
+  - id: repos
+    types: [github]
+    access: write
+    required: false
+    why: Reads the code where a new error is logged, and opens a fix pull request through the code agent. Without it, each new error is still listed with its cause and a proposed fix, ready to become a ticket.
+
+settings:
+  namespaces:
+    type: string
+    title: Namespaces
+    description: Comma-separated namespaces whose logs are watched, at most 2. The task agent refuses to run without them.
+    required: true
+  log_store:
+    type: string
+    title: Log store
+    description: "`auto` reads the account's log store; `loki` or `otel_clickhouse` reads that store even when the account's default log store is another one. Loki and ClickHouse (OTel) logs are supported."
+    default: "auto"
+  repos:
+    type: string
+    title: Repositories
+    description: "Comma-separated `namespace/app-prefix=owner/repo` pairs naming the repository that builds an app, e.g. `payments/checkout=acme/checkout`. A pair wins over the workload's `workloads.nudgebee.com/git.repo` annotation; an app with neither gets a proposed fix but no pull request."
+    default: ""
+  min_count:
+    type: number
+    title: Lines a day
+    description: A new error message is reported once it was logged at least this many times in a day.
+    default: 20
+  max_new:
+    type: number
+    title: New errors a run
+    description: At most this many new errors get their cause worked out each run. The rest wait for the next runs.
+    default: 5
+  open_prs:
+    type: boolean
+    title: Open fix pull requests
+    description: Ask the code agent for a fix pull request when the cause is a line of code in a listed repository.
+    default: true
+  max_prs_per_day:
+    type: number
+    title: Pull requests a day
+    description: At most this many fix pull requests a day.
+    default: 2
+
+output:                                 # summary, evidence and runs are built in
+  stage: { enum: [no_scope, unsupported, nothing_new, found, unsure] }
+  verdict: { enum: [found, none] }
+  checked:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [new_error] }
+      required: [target, check]
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [new_error] }
+        severity: { enum: [warning, critical] }
+        title: { type: string }
+        detail: { type: string }
+        value: { type: number }
+        unit: { enum: [errors] }
+        link: { type: string }
+        state: { enum: [open, planned] }
+        next: { enum: [ticket, review] }
+      required: [target, check, severity, title, detail, value, unit]
+  metrics:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        metric: { type: string, enum: [new_signatures, dropped_signatures] }
+        value: { type: number }
+      required: [target, metric, value]
+  # What the run learned about each new error: the page shows it on the finding, and Create ticket
+  # puts it in the ticket (detail under what's wrong, fix under what to do).
+  notes:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [new_error] }
+        subject: { type: string, enum: [""] }  # findings are kept by target and check
+        detail: { type: string }
+        fix: { type: string }
+        links: { type: array, items: { type: string } }
+      required: [target, check, subject, detail]
+  plan:
+    type: object
+
+# The task agent's page is the list: one finding per new error message that is still being logged,
+# with its note (why, the evidence, the fix). A person opens the ticket from the finding. The plan
+# (errors waiting to be explained, errors reported, errors found to be old) is handed to the next run.
+findings:
+  checked_field: checked
+  findings_field: findings
+  units: [errors, signatures]
+  metrics_field: metrics
+  notes_field: notes
+  metrics:
+    new_signatures: { kind: events, unit: signatures }
+    dropped_signatures: { kind: events, unit: signatures }
+
+memory:
+  plan_field: plan
+
+budget:
+  # Uncached input + output per run; input read from the prompt cache does not count.
+  max_tokens_per_run: 300000
+  max_runs_per_day: 2                   # the daily run plus one by hand
+  timeout: 30m

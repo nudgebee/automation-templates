@@ -1,0 +1,5 @@
+name: "Loki keeps no lines from the day before: the namespace stops with a clear line and no candidates"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors]

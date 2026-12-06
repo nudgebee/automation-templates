@@ -1,0 +1,5 @@
+name: "A reported error not logged for 3 days is cleared and listed in checked once"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors]
