@@ -26,5 +26,5 @@ bees:
   - name: log_error_fixer
     source: ./bees/log_error_fixer
     version: 0.1.0
-    checksum: a3cb055b4b0c98534182a6ec7e7a5af8a4aa483853043b95d5aec5ee4ce3ebde
+    checksum: 3501417e12439bda28faa64f67f9372359c9439824e2e38bd66ecec7115d85f6
     tags: [logs, reliability, tickets]

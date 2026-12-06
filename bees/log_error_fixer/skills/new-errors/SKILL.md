@@ -39,6 +39,9 @@ Otherwise:
   those keys that was logged on the day.
 - `totals.plain_text_lines`: error lines per app that are not JSON. They cannot be split into
   messages: mention apps with more than `min_count` in the summary, once.
+- `totals.one_off`: messages of apps named with a UUID (a pod named per run, such as a script run),
+  which are never candidates. When `messages` is above 0, say once in the summary "skipped <messages>
+  error messages from <apps> one-off runs".
 
 ## Reading `confirm_signature`
 Run it for each candidate you confirm, with that candidate's `app`, `literal`, `today` as

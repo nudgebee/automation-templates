@@ -343,8 +343,12 @@ definition:
               return best.length >= 12 ? best.slice(0, 48).trim() : "";
             }
             var cands = [], unconfirmable = [], min = Number(data.min) || 20;
+            // An app named with a UUID is a one-off run (a script or job pod named per run): each run
+            // is a new app, so its messages always look new. Count them, never return them.
+            var ONE_OFF = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, oneOff = { apps: {}, messages: 0, lines: 0 };
             for (var k in cD) {
               if (cD[k] < min || c3[k] || skip[k]) continue;
+              if (ONE_OFF.test(meta[k][0])) { oneOff.apps[meta[k][0]] = 1; oneOff.messages++; oneOff.lines += cD[k]; continue; }
               var lit = literal(meta[k][1]);
               var row = { key: k, app: meta[k][0], pattern: meta[k][1], literal: lit, today: cD[k] };
               // confirm_signature needs an app label value; without one the message cannot be confirmed.
@@ -361,7 +365,8 @@ definition:
             out.watch_patterns = watchPatterns;
             var total = 0, sigs = 0, big = 0;
             for (var k3 in cD) { total += cD[k3]; sigs++; if (cD[k3] >= min) big++; }
-            out.totals = { lines: total, messages: sigs, messages_over_min: big, no_message_lines: nomsg, plain_text_lines: plain };
+            out.totals = { lines: total, messages: sigs, messages_over_min: big, no_message_lines: nomsg, plain_text_lines: plain,
+                           one_off: { apps: Object.keys(oneOff.apps).length, messages: oneOff.messages, lines: oneOff.lines } };
             var s = JSON.stringify(out);
             while (s.length > 30000 && out.candidates.length > 1) { out.candidates.pop(); out.more_candidates++; s = JSON.stringify(out); }
             return out;

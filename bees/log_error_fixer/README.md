@@ -8,7 +8,8 @@ become a ticket:
 2. A message logged at least 20 times yesterday and never three days earlier is a candidate. The
    task agent then counts its lines on each of the last 9 days: one that was logged a few days
    earlier too (a job that fails every few days) is not new and is left out.
-3. Skips a message whose app is no longer running (a one-off or test pod), and works out the cause
+3. Skips a message whose app is no longer running (a one-off or test pod), or whose app name
+   carries a UUID (a pod named per run, such as a script run), and works out the cause
    of each other new message: its log lines, the workload's state, and, when you
    list the repository that builds the app, the code where the error is logged. At most 5 new
    messages a run; the rest wait for the next runs.

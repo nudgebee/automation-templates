@@ -1,0 +1,5 @@
+name: "Error messages from apps named per run (a UUID in the name) are skipped and counted in the summary, not reported"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors]
