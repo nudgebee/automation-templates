@@ -14,12 +14,14 @@ What changed since v0.5:
   regressed, the task agent no longer reads the repositories itself. It asks the code agent, through its
   automation "Open a database fix pull request" (`open_fix_pr`), to find the code that sends the
   statements in the database's repository and open one pull request with the fix, or say why
-  nothing should change. Every ask waits for a person's approval on the task agent's page.
+  nothing should change. The ask runs without an approval (unless the install's admin set it to ask);
+  a person reviews and merges the pull request, and nothing merges on its own.
   - The statements go to the code agent with their literal values replaced by `?`; no instance
     names or row values reach it or the pull request.
   - Each pattern or query is asked about once per repository, one ask at a time per database and
-    repository, at most 10 patterns per ask. An ask nobody approved in time (4 hours by default)
-    is asked again a day later, at most 3 times; a rejected or failed one is not.
+    repository, at most 10 patterns per ask. An ask that hit the daily pull request limit, or one set
+    to ask that nobody approved in time, is asked again a day later, at most 3 times; a declined or
+    failed one is not.
   - The run that reads the answer puts the pull request link in its summary. The pattern's note
     names the files and lines the code agent found and links the pull request, from the next sweep
     that reads the pattern. One pull request can be asked for several patterns; the note says how
@@ -114,7 +116,7 @@ What changed since v0.4:
     deadlock on one database of a server isn't charged to the others. `system_health` keeps a few
     files of events, so on a busy server a database's count is a floor;
   - hands a pattern to the code agent, which finds the code in the database's repository and opens
-    one fix pull request once a person approves; without `repos`, the app's error line and traces
+    one fix pull request for a person to review; without `repos`, the app's error line and traces
     name the service. The note says what deadlocks, where in the code, and how to fix it.
 - **The platform decides what repeats:** the task agent reports numbers; rules open a finding when a
   pattern deadlocks twice in 7 days (critical at twice a day), when the counter moves twice in 7

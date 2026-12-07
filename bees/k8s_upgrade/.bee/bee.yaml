@@ -1,7 +1,7 @@
 schema: bee/v1
 name: k8s_upgrade                       # canonical: snake_case, fixed forever
 display_name: K8s Upgrade
-version: 1.0.3
+version: 1.1.0
 description: Does the work of a Kubernetes minor version upgrade, cluster by cluster. Finds what blocks it, fixes those as pull requests in the repository that deploys each one, hands you the exact upgrade commands, and checks the result before the next cluster.
 author: { name: Nudgebee }
 
@@ -19,7 +19,7 @@ integrations:
     types: [github, gitlab]
     access: write
     required: false
-    why: Opens the pull request that fixes upgrade blockers in the repository that deploys them. Asks every time.
+    why: Opens the pull request that fixes upgrade blockers in the repository that deploys them, through the code agent and without asking first; a person reviews and merges it. GitHub only for pull requests.
 
 settings:
   tracker_project:

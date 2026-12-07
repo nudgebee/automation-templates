@@ -1,0 +1,5 @@
+name: An open_image_fix_pr ask for two own images finished with status capped (the step's daily pull request limit) - fix is cleared on both, fix_tries is not raised, and no new ask is made within 24 hours of the time asked
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: []
