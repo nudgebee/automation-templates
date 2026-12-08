@@ -213,7 +213,9 @@ answer without one of them is refused and the run fails with nothing kept:
  "checked": [{"target": "orders-db", "check": "index_unused"}],
  "findings": [{"target": "orders-db", "check": "index_duplicate", "severity": "warning",
    "title": "2 duplicate indexes", "detail": "orders.idx_orders_customer_dup duplicates idx_orders_customer (customer_id) ...",
-   "value": 2, "unit": "objects"}],
+   "fix": "Drop the duplicate after checking that no query hint names it.",
+   "fix_code": "ALTER TABLE shop.orders DROP INDEX idx_orders_customer_dup;",
+   "value": 2, "unit": "objects", "next": "ticket"}],
  "metrics": [{"target": "orders-db", "metric": "deadlocks_total", "value": 41},
    {"target": "orders-db", "metric": "blocked_seconds", "value": 0},
    {"target": "orders-db", "metric": "deadlock_events", "subject": "insert order_items / update orders", "value": 3}],
@@ -232,10 +234,18 @@ answer without one of them is refused and the run fails with nothing kept:
   - a name from the engine's skill catalogue, as written there;
   - `perf_top_sql` or `perf_lock_waits` (performance sweep);
   - `unreachable`, `identity`, `read_only`, `server_label` or `shared_server` (preflight).
-- `next` (optional) says what a person does next. A `critical` finding from a hygiene check, and
-  a `critical` `perf_lock_waits`, get `next: ticket`: the task agent's page then offers to make a ticket for
-  it, one per episode. No other finding gets `next` (preflight's critical findings are the
-  install's to fix, not a ticket).
+- `detail` names what was found, as the check's skill says. The fix for the finding as a whole goes
+  in `fix` and `fix_code`; don't repeat it in `detail`.
+- `fix` (every `warning` and `critical` finding from a hygiene or performance check): what a
+  person does, in one to three sentences, from the check's `Fix:` in its skill.
+- `fix_code` (when that fix is a statement): the exact statement(s) to run, one per line, with the
+  real schema, table, index and setting names from the detail query, never placeholders like
+  `<drop_index>`. Keep the skill's options (`CONCURRENTLY`, `ONLINE = ON`) and its order. Leave
+  it out when the fix is to find or ask someone, not to run something.
+- `next` (optional) says what a person does next. A `warning` or `critical` finding from a hygiene
+  check, and a `warning` or `critical` `perf_lock_waits`, get `next: ticket`: the task agent's page then
+  offers to make a ticket for it, one per episode. No other finding gets `next` (preflight's
+  findings are the install's to fix, not a ticket).
 - A note's `check` is the rule it explains: `deadlock_repeat` (a pattern), `deadlocks_repeat_any`
   (statements unavailable), `blocking_repeat`, or `query_regression` (a query hash). Its
   `subject` is the pattern signature or the query hash, or "" for the other two.
