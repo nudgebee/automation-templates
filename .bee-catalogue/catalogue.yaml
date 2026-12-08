@@ -20,8 +20,8 @@ bees:
     tags: [github, code-review]
   - name: recurring_issue_hunter
     source: ./bees/recurring_issue_hunter
-    version: 0.2.0
-    checksum: bacddb87918014564d5b9be3800f43638510bd7f72db76b7b6d1944cfb4b575b
+    version: 0.2.1
+    checksum: e9b917c0df3f724d73d1b2edfdc0ffab733ebf1809b5319bd1bb62a24e45827c
     tags: [reliability, incidents, tickets]
   - name: log_error_fixer
     source: ./bees/log_error_fixer
