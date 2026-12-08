@@ -1,0 +1,5 @@
+name: "An image the team builds, with fixable High CVEs and no newer release or build, that no own_repos entry maps - it is own_fix, its finding's next is input and its detail ends 'Next: say which repository builds it.', and no open_image_fix_pr ask is made"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: []

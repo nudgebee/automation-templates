@@ -176,7 +176,10 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
   pin, or the setting to turn off); none while no fix is chosen yet, and none for an `image_fix` image,
   whose fix the code agent chooses in its pull request. `next` is the person's next step, which the task agent's page turns into a button:
   `review` only when `link` is a pull request this run read as open; `ticket` when someone outside the task agent has to act
-  (`own_fix`, `turn_off`, `replace`, `ops`); `fix_access` when you couldn't read what you needed for
+  (`own_fix`, `turn_off`, `replace`, `ops`); `input` only for an `own_fix` image you build that needs a rebuild (choose-resolution step 4 found no
+  newer release, no newer build and nothing to mirror) and that no `own_repos` entry maps: the page asks a tenant admin which
+  repository builds it and adds the answer to `own_repos`, so the next run takes it as `image_fix`; its `detail` ends "Next: say
+  which repository builds it."; `fix_access` when you couldn't read what you needed for
   it (forbidden, no integration); none while you are still working on it (`pending`, `scanned`, an
   `image_fix` image before its pull request). A merged pull request is never `review`: while the
   image still has its findings, `next` is none for a day after `merged` (the rollout) with `detail`
