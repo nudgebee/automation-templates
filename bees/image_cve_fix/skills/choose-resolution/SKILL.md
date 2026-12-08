@@ -116,7 +116,9 @@ Say "unknown" rather than guess. The findings are copied into the pull request, 
 last part of their path and leave out registry hosts, cluster, namespace and workload names. An image
 no `own_repos` entry maps stays `own_fix`: a plan entry
 naming the move (rebuild, change the base, remove a package, or retire it), with the OS and application
-packages counted apart.
+packages counted apart. When its move is a rebuild, its finding's `next` is `input`, not `ticket`: a tenant admin's
+answer maps it, and from then on it is `image_fix`. A newer build to deploy, a release to mirror or anything
+else outside the repository keeps `ticket`.
 
 Run find-deploy-source on its workload too: a fixed image still needs a way into the cluster. When no
 repository deploys it, the finding says so (How to answer).
