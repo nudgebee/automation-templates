@@ -16,7 +16,9 @@ on every call (for a server check, the label's first entry).
 Every check that ran goes into `checked` as `{target, check: <name>}`.
 - If its count is above 0: one finding.
   - `value` is the count, with the unit given below, unless the check names another column.
-  - `detail` holds the top rows of the detail query (at most 20) by name, each with what to do.
+  - `detail` lists the top rows of the detail query (at most 20) by name: a Markdown list, one
+    item (`- `) per row, one line each, with the row's own numbers. What to do with them goes in the
+    finding's `fix` and `fix_code`, not in `detail`.
     Run the detail query for every check that found something. A count with no names is not a
     finding a person can act on.
 - If the count is 0: no finding.
@@ -55,7 +57,12 @@ plain missing-index list of earlier versions.
     `engine_edition` is 5 or 8 (Azure SQL, which reports major 12 but has it):
     `WITH c AS (SELECT TOP 5 g.index_group_handle AS group_handle FROM sys.dm_db_missing_index_group_stats s JOIN sys.dm_db_missing_index_groups g ON g.index_group_handle = s.group_handle JOIN sys.dm_db_missing_index_details d ON d.index_handle = g.index_handle WHERE d.database_id = DB_ID() AND s.avg_user_impact > 50 AND s.user_seeks + s.user_scans > 100 ORDER BY s.avg_user_impact * (s.user_seeks + s.user_scans) DESC), p AS (SELECT q.group_handle, q.query_hash, q.last_sql_handle, q.last_statement_start_offset, q.last_statement_end_offset, q.avg_user_impact, SUM(q.user_seeks + q.user_scans) OVER (PARTITION BY q.group_handle, q.query_hash) AS uses, ROW_NUMBER() OVER (PARTITION BY q.group_handle, q.query_hash ORDER BY q.user_seeks + q.user_scans DESC) AS plan_rn FROM sys.dm_db_missing_index_group_stats_query q WHERE q.group_handle IN (SELECT group_handle FROM c)), x AS (SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.group_handle ORDER BY p.uses DESC) AS rn FROM p WHERE p.plan_rn = 1) SELECT x.group_handle, CONVERT(varchar(20), x.query_hash, 1) AS query_hash, x.uses, CAST(x.avg_user_impact AS float) AS impact_percent, COALESCE(LEFT(REPLACE(REPLACE(SUBSTRING(t.text, x.last_statement_start_offset / 2 + 1, (CASE WHEN x.last_statement_end_offset = -1 THEN DATALENGTH(t.text) ELSE x.last_statement_end_offset END - x.last_statement_start_offset) / 2 + 1), CHAR(13), ' '), CHAR(10), ' '), 200), (SELECT TOP 1 LEFT(REPLACE(REPLACE(qt.query_sql_text, CHAR(13), ' '), CHAR(10), ' '), 200) FROM sys.query_store_query qq JOIN sys.query_store_query_text qt ON qt.query_text_id = qq.query_text_id WHERE qq.query_hash = x.query_hash ORDER BY qq.last_execution_time DESC)) AS statement FROM x OUTER APPLY sys.dm_exec_sql_text(x.last_sql_handle) t WHERE x.rn <= 3 ORDER BY x.group_handle, x.rn`
     Before 2019, say "queries not named (SQL Server 2019 or later names them)" in each advice.
-- `value` is `n`. `detail` gives each advice row (at most 5, in the order returned), as read:
+- `value` is `n`. `detail`: one list item per advice row (at most 5, in the order returned), one
+  line: the table, **Extend** `<extend_index>` or **New**, `impact_percent`% estimated gain over
+  `uses` asks, the table's `table_rows` rows and `table_mb` MB, unverified. The statements go in
+  `fix_code`, one per line, in the same order; the queries each helps (`query_hash`, `uses`,
+  `statement`) and the write cost go in the finding's `evidence`, one claim each. Never in `detail`.
+  The advice per row:
   - **Extend** when `extend_index` is set (never a unique index): for a person to review,
     `CREATE INDEX <extend_index> ON <table> (<extend_index_keys>) INCLUDE (<extend_index_include>, <extend_add_include>) WITH (DROP_EXISTING = ON)`,
     keeping every column it has. Its size now is `extend_index_mb` MB. When `extend_add_include` is empty, the index already covers

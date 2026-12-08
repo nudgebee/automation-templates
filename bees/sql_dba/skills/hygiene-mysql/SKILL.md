@@ -7,7 +7,9 @@ description: The daily hygiene checks for one MySQL database. Each check names i
 Every check below goes into `checked` as `{target: <database>, check: <name>}`.
 - If its count is above 0: one finding.
   - `value` is the count, with the unit given below.
-  - `detail` holds the top rows of the detail query (at most 20) by name, each with what to do.
+  - `detail` lists the top rows of the detail query (at most 20) by name: a Markdown list, one
+    item (`- `) per row, one line each, with the row's own numbers. What to do with them goes in the
+    finding's `fix` and `fix_code`, not in `detail`.
     Run the detail query for every check that found something. A count with no names is not a
     finding a person can act on.
 - If the count is 0: no finding.

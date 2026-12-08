@@ -7,7 +7,9 @@ description: The daily hygiene checks for one PostgreSQL database. Each check na
 Every check below goes into `checked` as `{target: <database>, check: <name>}`.
 - If its count is above 0: one finding.
   - `value` is the count, with the unit given below.
-  - `detail` holds the top rows of the detail query (at most 20) by name, each with what to do.
+  - `detail` lists the top rows of the detail query (at most 20) by name: a Markdown list, one
+    item (`- `) per row, one line each, with the row's own numbers. What to do with them goes in the
+    finding's `fix` and `fix_code`, not in `detail`.
     Run the detail query for every check that found something. A count with no names is not a
     finding a person can act on.
 - If the count is 0: no finding.
@@ -51,7 +53,7 @@ predicate. In each group the query names the one to keep: a valid one first (a f
 key, a unique index, the most scanned, the oldest. An index backing a constraint (primary key,
 unique, exclusion, or the one a foreign key references) is never one to drop.
 - Count: `WITH ix AS (SELECT i.indexrelid, i.indrelid, i.indkey::text || ' ' || i.indclass::text || ' ' || i.indoption::text || ' ' || coalesce(i.indexprs::text, '') || ' ' || coalesce(i.indpred::text, '') AS sig, EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid) AS backs_constraint, i.indisvalid, i.indisprimary, i.indisunique, coalesce(s.idx_scan, 0) AS scans FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace LEFT JOIN pg_stat_user_indexes s ON s.indexrelid = i.indexrelid WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'hdb_catalog') AND n.nspname NOT LIKE 'pg_toast%' AND NOT EXISTS (SELECT 1 FROM pg_depend dep WHERE dep.classid = 'pg_class'::regclass AND dep.objid = t.oid AND dep.deptype = 'e')), r AS (SELECT ix.*, row_number() OVER w AS rn, count(*) OVER (PARTITION BY indrelid, sig) AS cnt, first_value(indexrelid) OVER w AS keep FROM ix WINDOW w AS (PARTITION BY indrelid, sig ORDER BY indisvalid DESC, backs_constraint DESC, indisprimary DESC, indisunique DESC, scans DESC, indexrelid)) SELECT count(*) AS n FROM r WHERE cnt > 1 AND rn > 1 AND NOT backs_constraint`
-- Detail: `WITH ix AS (SELECT i.indexrelid, i.indrelid, i.indkey::text || ' ' || i.indclass::text || ' ' || i.indoption::text || ' ' || coalesce(i.indexprs::text, '') || ' ' || coalesce(i.indpred::text, '') AS sig, EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid) AS backs_constraint, i.indisvalid, i.indisprimary, i.indisunique, coalesce(s.idx_scan, 0) AS scans FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace LEFT JOIN pg_stat_user_indexes s ON s.indexrelid = i.indexrelid WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'hdb_catalog') AND n.nspname NOT LIKE 'pg_toast%' AND NOT EXISTS (SELECT 1 FROM pg_depend dep WHERE dep.classid = 'pg_class'::regclass AND dep.objid = t.oid AND dep.deptype = 'e')), r AS (SELECT ix.*, row_number() OVER w AS rn, count(*) OVER (PARTITION BY indrelid, sig) AS cnt, first_value(indexrelid) OVER w AS keep FROM ix WINDOW w AS (PARTITION BY indrelid, sig ORDER BY indisvalid DESC, backs_constraint DESC, indisprimary DESC, indisunique DESC, scans DESC, indexrelid)) SELECT indrelid::regclass AS table_name, indexrelid::regclass AS drop_index, keep::regclass AS keep_index, scans, pg_size_pretty(pg_relation_size(indexrelid)) AS size FROM r WHERE cnt > 1 AND rn > 1 AND NOT backs_constraint ORDER BY pg_relation_size(indexrelid) DESC LIMIT 20`
+- Detail: `WITH ix AS (SELECT i.indexrelid, i.indrelid, i.indkey::text || ' ' || i.indclass::text || ' ' || i.indoption::text || ' ' || coalesce(i.indexprs::text, '') || ' ' || coalesce(i.indpred::text, '') AS sig, EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid) AS backs_constraint, i.indisvalid, i.indisprimary, i.indisunique, coalesce(s.idx_scan, 0) AS scans FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace LEFT JOIN pg_stat_user_indexes s ON s.indexrelid = i.indexrelid WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'hdb_catalog') AND n.nspname NOT LIKE 'pg_toast%' AND NOT EXISTS (SELECT 1 FROM pg_depend dep WHERE dep.classid = 'pg_class'::regclass AND dep.objid = t.oid AND dep.deptype = 'e')), r AS (SELECT ix.*, row_number() OVER w AS rn, count(*) OVER (PARTITION BY indrelid, sig) AS cnt, first_value(indexrelid) OVER w AS keep FROM ix WINDOW w AS (PARTITION BY indrelid, sig ORDER BY indisvalid DESC, backs_constraint DESC, indisprimary DESC, indisunique DESC, scans DESC, indexrelid)) SELECT indrelid::regclass AS table_name, (SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = r.indexrelid) AS drop_index, (SELECT format('%I.%I', n.nspname, c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = r.keep) AS keep_index, scans, pg_size_pretty(pg_relation_size(indexrelid)) AS size FROM r WHERE cnt > 1 AND rn > 1 AND NOT backs_constraint ORDER BY pg_relation_size(indexrelid) DESC LIMIT 20`
 - `detail`: per row, "drop `drop_index` (duplicates `keep_index`)", with its scans and size.
 
 Fix: `DROP INDEX CONCURRENTLY <drop_index>`, for a person to run after checking replicas.
@@ -64,9 +66,14 @@ their statements name the parent table.
 - Count: `SELECT count(*) AS n FROM pg_stat_user_tables t WHERE t.n_live_tup >= 10000 AND t.seq_scan >= 1000 AND t.seq_tup_read / t.seq_scan >= 10000 AND t.schemaname NOT IN ('hdb_catalog', 'pg_catalog', 'information_schema') AND NOT EXISTS (SELECT 1 FROM pg_depend dep WHERE dep.classid = 'pg_class'::regclass AND dep.objid = t.relid AND dep.deptype = 'e') AND NOT EXISTS (SELECT 1 FROM pg_inherits h WHERE h.inhrelid = t.relid)`
 - Detail (the five tables read most, each with its three statements that took the most time):
   `WITH t AS (SELECT t.relid, t.schemaname, t.relname, t.n_live_tup, t.seq_scan, t.seq_tup_read, COALESCE(t.idx_scan, 0) AS idx_scan, t.n_tup_ins + t.n_tup_upd + t.n_tup_del AS writes FROM pg_stat_user_tables t WHERE t.n_live_tup >= 10000 AND t.seq_scan >= 1000 AND t.seq_tup_read / t.seq_scan >= 10000 AND t.schemaname NOT IN ('hdb_catalog', 'pg_catalog', 'information_schema') AND NOT EXISTS (SELECT 1 FROM pg_depend dep WHERE dep.classid = 'pg_class'::regclass AND dep.objid = t.relid AND dep.deptype = 'e') AND NOT EXISTS (SELECT 1 FROM pg_inherits h WHERE h.inhrelid = t.relid) ORDER BY t.seq_tup_read DESC LIMIT 5), q AS (SELECT t.relid, s.queryid, s.calls, s.total_exec_time, s.mean_exec_time, s.query, row_number() OVER (PARTITION BY t.relid ORDER BY s.total_exec_time DESC) AS rn FROM t JOIN pg_stat_statements s ON s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database()) AND s.query ~* ('\m' || regexp_replace(t.relname, '([^[:alnum:]_])', '\\\1', 'g') || '\M') AND s.query ~* '\mwhere\M') SELECT t.schemaname || '.' || t.relname AS table_name, t.n_live_tup::float AS live_rows, t.seq_scan::float AS seq_scans, round((t.seq_tup_read / t.seq_scan)::numeric, 0)::float AS rows_per_seq_scan, t.idx_scan::float AS index_scans, t.writes::float AS writes, round(pg_relation_size(t.relid) / 1048576.0, 1)::float AS table_mb, (SELECT string_agg(regexp_replace(i.indexdef, '^.* USING ', ''), '; ' ORDER BY i.indexname) FROM pg_indexes i WHERE i.schemaname = t.schemaname AND i.tablename = t.relname) AS indexes, q.queryid::text AS queryid, q.calls::float AS calls, round(q.mean_exec_time::numeric, 1)::float AS mean_ms, round(q.total_exec_time::numeric, 0)::float AS total_ms, left(regexp_replace(q.query, '\s+', ' ', 'g'), 400) AS query, (SELECT stats_reset FROM pg_stat_database WHERE datname = current_database())::text AS stats_since FROM t LEFT JOIN q ON q.relid = t.relid AND q.rn <= 3 ORDER BY t.seq_tup_read DESC, q.rn`
-- `detail`, per table, as read: its rows, size (`table_mb` MB), full scans and the rows each read,
-  index scans, writes since `stats_since`, its indexes, and each statement (queryid, calls, mean
-  ms, the text). Then one advice per table, from those statements' `WHERE`:
+- `detail`: one list item per table, one line: the table, its rows, size (`table_mb` MB), full
+  scans, and its advice in a few words (new index, an index that doesn't fit, or an index already
+  fits), marked unverified. For example
+  "- `public.orders`: 2.6M rows, 822 MB, 557k full scans; new index on (customer_id, created_at), unverified".
+- `evidence` on the finding: one claim per statement, "<table>: queryid <queryid>, <calls> calls,
+  <mean ms> ms mean: <the text>", with `source` the detail query; then, per table, its indexes,
+  index scans and writes since `stats_since`. Never in `detail`.
+- The advice per table, from those statements' `WHERE`:
   - **New:** no index starts with the columns a statement filters on by equality (then by range):
     `CREATE INDEX CONCURRENTLY ON <table_name> (<equality columns>, <range columns>)`, naming the
     statements it would help.
@@ -90,6 +97,13 @@ their statements name the parent table.
 
 Fix: the advice above, for a person to review and run with `CONCURRENTLY`, after checking
 replicas and the write cost.
+- `fix`: check each new index first: with the `hypopg` extension, create it as a hypothetical
+  index (`hypopg_create_index` on the statement in `fix_code`, without `CONCURRENTLY`), then
+  `EXPLAIN` the query; create it only if the plan uses it. Write no quoted text in `fix`: masking
+  replaces it. For an index that already fits,
+  run `ANALYZE` on the table and look at the data's spread instead.
+- `fix_code`: every **new** index as its `CREATE INDEX CONCURRENTLY` statement, one per line, with
+  the real names. Left out when no table got a new index.
 
 ## hygiene_vacuum
 - Count: `SELECT count(*) AS n FROM pg_stat_user_tables WHERE n_dead_tup > 10000 AND n_dead_tup > 0.2 * GREATEST(n_live_tup, 1)`
