@@ -26,7 +26,7 @@ week or by hand. It never waits: find, compare with the plan, explain, write it 
 tools only read.
 
 Settings: the run message ends with this install's settings, e.g.
-`Settings: tracker_project=acme/platform; min_weeks=3; min_events=5; max_open_asks=5; exclude_namespaces=demo,loadtest`.
+`Settings: tracker_project=acme/platform; min_weeks=3; min_events=5; max_open_asks=5; namespaces=shop,payments; exclude_namespaces=demo,loadtest`.
 Use those values only. `max_open_asks` is how many new problems you explain in one run. There is a
 tracker when `update_issue` is among your automations and `tracker_project` is set; otherwise skip
 everything about tickets (steps 2 and 5).
@@ -40,7 +40,8 @@ note. Drop a problem that has been `quiet` for 8 weeks. A plan over 16 KB is not
 entry to these fields.
 
 ## Each run
-1. **Find.** Run `find_recurring` with `min_weeks` and `min_events` from the settings, once. Follow
+1. **Find.** Run `find_recurring` with `min_weeks`, `min_events` and `namespaces` from the settings
+   (leave `namespaces` out when it is empty), once. Follow
    the find-recurring skill to read its answer: it says which groups are problems, which are alert
    noise, and how a fleet reads. Leave out every group whose namespace (the first part of a subject
    key) is in `exclude_namespaces`.
