@@ -145,7 +145,8 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
  "checked": [{"target": "ghcr.io/acme/web", "check": "fixable_cves"}, {"target": "ghcr.io/acme/search", "check": "fixable_cves"}],
  "findings": [{"target": "ghcr.io/acme/web", "check": "fixable_cves", "severity": "critical",
    "title": "1 Critical, 59 High fixable", "value": 60, "unit": "cves", "state": "planned", "next": "review",
-   "detail": "Upgrade 1.4.2 → 1.6.0 (chart web 2.3.0): the scan fixes 58, adds none; confidence Medium. Next: review the pull request.",
+   "detail": "The scan of 1.6.0 fixes 58 and adds none; confidence Medium. Next: review the pull request.",
+   "fix": "Upgrade 1.4.2 → 1.6.0 (chart web 2.3.0).",
    "link": "https://github.com/acme/infra/pull/12"}],
  "metrics": [{"target": "all", "metric": "fixable_critical", "value": 15}, {"target": "all", "metric": "fixable_high", "value": 288},
    {"target": "ghcr.io/acme/web", "metric": "fixable_critical", "value": 1}, {"target": "ghcr.io/acme/web", "metric": "fixable_high", "value": 59},
@@ -168,9 +169,12 @@ End with a ```json block. All fields are required, and `evidence` is never omitt
   exactly as the workload's spec names it, so it stays the same across upgrades.
 - `checked`: every image step 2 counted, and every image in the plan, so a fixed image shows as fixed.
 - `findings`: one per image step 2 counted with fixable Critical or High CVEs. `severity` is `critical`
-  when it has any Critical, else `warning`. `title`: its counts. `detail`: the chosen fix and its
-  evidence in one or two sentences, then `Next:` and who acts (review a pull request, approve a scan,
-  rebuild an own image, accept a risk). `next` is the person's next step, which the task agent's page turns into a button:
+  when it has any Critical, else `warning`. `title`: its counts. `detail`: the evidence for the
+  chosen fix in one or two sentences, then `Next:` and who acts (review a pull request, approve a scan,
+  rebuild an own image, accept a risk). The finding's `fix` (not the plan's `fix`): the chosen fix in
+  one sentence (the version to move to and the chart, the base image to rebuild on, the package to
+  pin, or the setting to turn off); none while no fix is chosen yet, and none for an `image_fix` image,
+  whose fix the code agent chooses in its pull request. `next` is the person's next step, which the task agent's page turns into a button:
   `review` only when `link` is a pull request this run read as open; `ticket` when someone outside the task agent has to act
   (`own_fix`, `turn_off`, `replace`, `ops`); `fix_access` when you couldn't read what you needed for
   it (forbidden, no integration); none while you are still working on it (`pending`, `scanned`, an

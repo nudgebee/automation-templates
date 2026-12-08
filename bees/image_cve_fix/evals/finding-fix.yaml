@@ -1,0 +1,5 @@
+name: An image's plan has a pull request open for its chosen upgrade 1.4.2 to 1.6.0 and the scan of 1.6.0 fixes 58 and adds none - its finding's fix names the upgrade to 1.6.0, its detail gives the scan's evidence and Next without restating the upgrade, next is review, and link is the pull request
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: []

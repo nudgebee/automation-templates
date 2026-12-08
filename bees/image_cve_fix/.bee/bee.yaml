@@ -1,7 +1,7 @@
 schema: bee/v1
 name: image_cve_fix                     # canonical: snake_case, fixed forever
 display_name: Image CVE Fix
-version: 1.7.0
+version: 1.8.0
 description: Brings down fixable Critical and High CVEs on the images running in the namespaces you choose. For each image it finds the cheapest fix that works, scans a newer version before asking to upgrade, opens the pull request, and proves the result on the running image.
 author: { name: Nudgebee }
 
@@ -50,6 +50,7 @@ output:                                 # summary, evidence and runs are built i
         severity: { enum: [warning, critical] }
         title: { type: string }
         detail: { type: string }
+        fix: { type: string }
         value: { type: number }
         unit: { enum: [cves] }
         link: { type: string }

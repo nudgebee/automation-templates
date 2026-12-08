@@ -102,9 +102,9 @@ minutes or more and at least a quarter):
   average far above its CPU time means the query spent its time waiting, not working, and that the
   same cause usually shows as **Deadlock repeats** and **Blocking repeats** on this database,
   whose notes name the statements and the code: this finding is the cost, those are the cause.
-  The fix, for a person: shorten what holds the locks (one long transaction around many rows or
+  The finding's `fix`: shorten what holds the locks (one long transaction around many rows or
   an outside call, updates of the same rows in different orders), and see the blocking numbers of
-  the deadlocks sweep for who holds them. `critical` gets `next: ticket`.
+  the deadlocks sweep for who holds them. `warning` and `critical` get `next: ticket`.
 - `checked`: `{target, check: perf_lock_waits}` whenever the first query ran.
 
 ## 4. Critical queries, per database

@@ -92,6 +92,7 @@ the ```json block; the page shows the findings, so don't list them in prose:
  "findings": [{"target": "acme/api#45736", "check": "dependency_pr", "severity": "warning",
    "title": "Needs a change · anthropic 0.122.0 → 2.14.0",
    "detail": "app-build fails at rag/core/llm/providers.py:143 and :166: messages.create no longer takes temperature (removed in 1.0).",
+   "fix": "Drop the temperature argument from messages.create at rag/core/llm/providers.py:143 and :166.",
    "link": "https://github.com/acme/api/pull/45736#pullrequestreview-1"}],
  "pending": ["acme/api#45760"], "queued": [], "not_covered": ["acme/api#45761"],
  "plan": {"login": "nudgebee-app", "prs": []},
@@ -101,8 +102,11 @@ the ```json block; the page shows the findings, so don't list them in prose:
   so the page keeps them. `target` is `owner/name#number`.
 - `severity`: `info` for safe and for "a person is changing this PR", `warning` for needs a change and can't tell,
   `critical` for breaking. `title` starts with the verdict as people read it (Safe to merge, Needs a change,
-  Breaking, Can't tell) and names the updates (the first two, then "+N more"). `detail` is `change`, followed by the
-  tests line when tests weren't verified. `link` is the comment, when posted.
+  Breaking, Can't tell) and names the updates (the first two, then "+N more"). `detail` is what breaks or is
+  missing (the failing job's `error`, or what you could not read), followed by the tests line when tests weren't
+  verified. `link` is the comment, when posted.
+- `fix` (every `warning` and `critical` finding): `change`, the change a person makes for the update to go in, with
+  `path:line` where you have it; for Can't tell, what a person must check or run. A safe pull request has no `fix`.
 - `verdict`: `commented` when you posted one or more; `suggested` when you judged some and posting is off;
   `waiting` when you judged none and some pull request is in `pending` or `queued`; `nothing_new` only when every
   pull request was carried or not covered and `pending` and `queued` are both empty; `partial` when a listing
