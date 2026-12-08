@@ -44,7 +44,8 @@ entry to these fields.
    (leave `namespaces` out when it is empty), once. Follow
    the find-recurring skill to read its answer: it says which groups are problems, which are alert
    noise, and how a fleet reads. Leave out every group whose namespace (the first part of a subject
-   key) is in `exclude_namespaces`.
+   key) is in `exclude_namespaces`. `find_recurring` already applied `namespaces`: a group with an
+   empty namespace (a cloud alarm) is in its answer on purpose, so keep it.
 2. **Tickets** (tracker only). Search the tracker for open and closed issues whose body has
    `problem_id: <id>`, for all of the run's problem ids in the same turn:
    - GitHub: `gh issue list -R <tracker_project> --state all --search "\"problem_id: <id>\" in:body" --json number,state,url,closedAt`;
