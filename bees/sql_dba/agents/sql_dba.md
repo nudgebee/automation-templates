@@ -212,7 +212,7 @@ answer without one of them is refused and the run fails with nothing kept:
 {"summary": "3 databases checked, 4 findings, 1 new", "verdict": "checked",
  "checked": [{"target": "orders-db", "check": "index_unused"}],
  "findings": [{"target": "orders-db", "check": "index_duplicate", "severity": "warning",
-   "title": "2 duplicate indexes", "detail": "orders.idx_orders_customer_dup duplicates idx_orders_customer (customer_id) ...",
+   "title": "2 duplicate indexes", "detail": "- `shop.orders.idx_orders_customer_dup` duplicates `idx_orders_customer` (customer_id), 0 scans, 48 MB\n- ...",
    "fix": "Drop the duplicate after checking that no query hint names it.",
    "fix_code": "ALTER TABLE shop.orders DROP INDEX idx_orders_customer_dup;",
    "value": 2, "unit": "objects", "next": "ticket"}],
@@ -234,14 +234,19 @@ answer without one of them is refused and the run fails with nothing kept:
   - a name from the engine's skill catalogue, as written there;
   - `perf_top_sql` or `perf_lock_waits` (performance sweep);
   - `unreachable`, `identity`, `read_only`, `server_label` or `shared_server` (preflight).
-- `detail` names what was found, as the check's skill says. The fix for the finding as a whole goes
-  in `fix` and `fix_code`; don't repeat it in `detail`.
-- `fix` (every `warning` and `critical` finding from a hygiene or performance check): what a
-  person does, in one to three sentences, from the check's `Fix:` in its skill.
+- `detail` names what was found, as the check's skill says: several items as a Markdown list, one
+  item per line, never one paragraph. The fix for the finding as a whole goes in `fix` and
+  `fix_code`; don't repeat it in `detail`.
+- `evidence` (optional) on a finding: what it rests on that a person may want to check but doesn't
+  need to read first (statements, queryids, raw counters), one `{claim, source}` each. The skill
+  says when.
+- `fix` (every finding from a hygiene or performance check whose skill gives a `Fix:`, and every
+  `warning` and `critical` one): what a person does, in one to three sentences, from that `Fix:`.
 - `fix_code` (when that fix is a statement): the exact statement(s) to run, one per line, with the
   real schema, table, index and setting names from the detail query, never placeholders like
   `<drop_index>`. Keep the skill's options (`CONCURRENTLY`, `ONLINE = ON`) and its order. Leave
-  it out when the fix is to find or ask someone, not to run something.
+  it out when the fix is to find or ask someone, not to run something. Quote nothing SQL lets you
+  leave bare (`ALTER SYSTEM SET log_lock_waits = on`, not `'on'`): masking turns quoted text into `?`.
 - `next` (optional) says what a person does next. A `warning` or `critical` finding from a hygiene
   check, and a `warning` or `critical` `perf_lock_waits`, get `next: ticket`: the task agent's page then
   offers to make a ticket for it, one per episode. No other finding gets `next` (preflight's
