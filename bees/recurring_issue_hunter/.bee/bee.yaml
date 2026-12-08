@@ -1,7 +1,7 @@
 schema: bee/v1
 name: recurring_issue_hunter            # canonical: snake_case, fixed forever
 display_name: Recurring Issue Hunter
-version: 0.2.1
+version: 0.3.0
 description: Once a week, finds the problems that keep coming back on this account (the same alert on the same workload, resource or fleet, week after week), works out why, and lists each with the evidence and a proposed fix, ready to become a ticket from this page.
 author: { name: Nudgebee }
 
@@ -37,6 +37,11 @@ settings:
     title: New problems a run
     description: At most this many new problems get their cause worked out each run. The rest are listed and explained on the next runs.
     default: 5
+  namespaces:
+    type: string
+    title: Namespaces
+    description: Comma-separated namespaces to look for recurring problems in. Leave empty for every namespace. Problems without a namespace (cloud alarms) are always included.
+    default: ""
   exclude_namespaces:
     type: string
     title: Namespaces to leave out

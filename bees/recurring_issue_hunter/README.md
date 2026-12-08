@@ -24,6 +24,7 @@ page. Optional: a tracker (GitHub, GitLab or Jira) for the weekly comments; set 
 Before installing:
 - Install with the mode set to run on its own (auto): the task agent only reads, and comments only
   on tickets a person opened.
+- Set `namespaces` to the namespaces you care about when other namespaces are busier: a run looks at the top 50 problems, so a busy namespace can crowd out the rest. Problems with no namespace (cloud alarms) are always kept.
 - Put demo or load-test namespaces in `exclude_namespaces`: their workloads break on purpose.
 
 Limits in this version: the problem's cause is read from investigations, not re-run; it opens no

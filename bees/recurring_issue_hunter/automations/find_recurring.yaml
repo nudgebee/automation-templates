@@ -7,16 +7,20 @@
 #   - fleets: EC2 instance alarms grouped by metric (WindowsCPUUtilization on 40 instances is one group).
 # Heartbeat alerts and autoscaling alarms (they fire by design) are left out of both. Each group
 # carries a stable group_id and the newest investigation written in the window, if any.
+# namespaces, when given, keeps subjects to those namespaces (and subjects with no namespace, such
+# as cloud alarms) before the limit applies, so the namespaces that matter are not crowded out by
+# busier ones. Fleets have no namespace and are kept.
 summary: Find this account's problems that fired in most of the last 4 weeks.
 slug: recurring_issue_hunter__find_recurring
 name: "Find recurring problems"
 description: "Groups the last 4 weeks of the account's events by alert on each workload or resource and by instance-alarm fleet, keeps the groups that fired often enough, and returns each with its weekly counts and newest investigation. Makes no change."
-version: 1.0.0
+version: 1.1.0
 definition:
   version: "v1"
   inputs:
     - { id: min_weeks, type: number, required: false, default: 3, description: "Weeks (of the last 4) a group must have fired in" }
     - { id: min_events, type: number, required: false, default: 5, description: "Events a group must have in the 4 weeks" }
+    - { id: namespaces, type: string, required: false, default: "", description: "Comma-separated namespaces whose subjects are grouped; empty for every namespace" }
   triggers:
     - type: manual
   tasks:
@@ -31,6 +35,8 @@ definition:
         days: 28
         bucket: week
         filters:
+          match:
+            subject_namespace: "{% if Inputs.namespaces %}^({{ Inputs.namespaces | replace(' ', '') | replace(',', '|') }}|)${% else %}.*{% endif %}"
           exclude:
             - { subject_name: "^i-[0-9a-f]{8,17}$", aggregation_key: "[A-Za-z]+-Alarm" }
             - { aggregation_key: "^(Watchdog|InfoInhibitor)( .*)?$" }
