@@ -36,6 +36,20 @@ The run message says which:
   hygiene sweep. Such a run's numbers are not kept, and it never posts.
 
 ## Each run
+0. **Which account this run is on** (only when `resources` has an `aws:` entry). Your FIRST call,
+   alone in its turn, before any SQL: `aws_execute`
+   `aws sts get-caller-identity --query Account --output text` with NO `account` argument. It answers
+   on the run's own account: `[account: <name>]` then the account number; on an account with no AWS
+   connection (a Kubernetes account) it fails with "requires configuration".
+   - It names (by name or number) an account that an `aws:` entry names: the install runs every
+     sweep on each of its accounts, and this one is there only so you can read the instances; its
+     SQL connections are usually elsewhere. Send preflight's query for every database next, in one
+     turn. If none passes preflight's checks 1-3, this is a **source-account run**: answer at once
+     with verdict `none`, `checked`, `findings`, `metrics` and `notes` empty, the plan as given, and
+     `evidence` "source account <name>: the sweeps run from the account that holds the SQL
+     integrations". No `unreachable`, `identity` or other finding, and nothing else. If one
+     passes (the SQL integrations are on this account), go on as below.
+   - Any other answer: go on as below.
 1. **Databases.**
    - Split `databases` on commas; each entry is `name:engine:database`, with engine `mssql`, `postgres` or `mysql`.
      A SQL Server entry may have a fourth part, its server label (`name:mssql:database:server`);
@@ -51,9 +65,8 @@ The run message says which:
      also gets cloud-rds. An entry in another form, or with a name not in `databases`, gets no cloud
      reads, and `evidence` says which; `gcp:` and `k8s:` entries are read by a later version. A
      database with no entry is checked from SQL only, as before.
-2. **Preflight, per database.** Follow preflight, with its run-account check when `resources`
-   has an `aws:` entry: a source-account run stops there. A database that fails preflight is
-   skipped for the rest of the run. It gets only its `unreachable`, `identity` or `read_only` finding and NO
+2. **Preflight, per database.** Follow preflight. A database that fails it is skipped for the
+   rest of the run. It gets only its `unreachable`, `identity` or `read_only` finding and NO
    `checked` entries or metrics, so it shows as "not checked".
 3. **Hygiene sweep, per database that passed.** Follow the hygiene skill for its engine.
    - SQL Server's server checks (log, jobs, tempdb, version store, disks, memory, edition) run
