@@ -83,6 +83,10 @@ What changed since v0.4:
   request (`kind: lock_wait`) when the query's note is a day to a week old. A lock-wait ask waits
   while a deadlock or regression of the same database and repository is due, and a deadlock ask
   carries the lock-wait rows of its statements as evidence.
+  From 0.11.1 a sweep with no heavy query reports `lock_wait_heavy` 0, so "Lock waits repeat"
+  closes once the waits stop; statement verbs are read in any case (ORM statements), and the
+  statement is read past a long parameter list. Only a deadlock whose note is under 7 days old
+  covers a statement, and only an ask due within the week holds a lock-wait ask back.
 - **Duplicate and unused indexes, every engine** (`index_duplicate`, `index_unused`): an index
   backing a primary key or unique constraint, or one a foreign key references, is never one to drop,
   and each duplicate names the index to keep. Unused leaves out unique indexes and indexes on a
