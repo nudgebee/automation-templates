@@ -21,10 +21,12 @@ gets left out.
   fields written here: never an IP address, a connection name, a service account or a host name.
 - A call that fails is not sent again as it was. Its check is not run; say why in `evidence`. A
   failed cloud read never fails the database's SQL checks.
+- Quote errors and log lines without service-account emails, IP addresses or host names: write
+  `<service account>`, `<ip>`, `<host>` in their place.
 
 ## 1. The entry check (`resource`)
 Every sweep that reads the instance starts here; the hygiene sweep always runs it:
-`gcloud sql instances describe <instance> --project <project> --format='json(state,databaseVersion,settings.insightsConfig.queryInsightsEnabled,settings.backupConfiguration.enabled,settings.backupConfiguration.pointInTimeRecoveryEnabled,settings.backupConfiguration.binaryLogEnabled,settings.storageAutoResize,masterInstanceName,scheduledMaintenance.startTime)'`
+`gcloud sql instances describe <instance> --project <project> --format='json(state,databaseVersion,settings.backupConfiguration.enabled,settings.backupConfiguration.pointInTimeRecoveryEnabled,settings.backupConfiguration.binaryLogEnabled,settings.storageAutoResize,masterInstanceName,scheduledMaintenance.startTime)'`
 
 It passes when the call answers and the engine matches the entry's: `postgres` with a
 `databaseVersion` that starts with `POSTGRES_`, `mysql` with `MYSQL_`, `mssql` with `SQLSERVER_`.
@@ -41,8 +43,9 @@ In the hygiene sweep: `checked` `{target, check: resource}`. When it fails, one 
 - another engine: title "Cloud SQL <instance> runs <databaseVersion>, the entry says <engine>"; fix:
   point the entry at the instance this database is on.
 
-A failed entry gets no other cloud read this run, in any sweep; the other sweeps say so in
-`evidence`.
+A failed entry gets no other cloud read this run, in any sweep (an incident read already sent in
+its turn is not used); the other sweeps say so in `evidence`. It puts none of the three hygiene
+checks below in `checked` and gives no finding from them.
 
 **A database that failed preflight** with `unreachable` and has a `gcp:` entry: send the same
 describe once this run (whatever the sweep). When it answers and `state` is not `RUNNABLE`
@@ -53,8 +56,8 @@ nothing.
 
 ## 2. Hygiene sweep
 Send `cloudsql_incidents`'s call in the same turn as the entry check; use its answer only when
-the entry check passed. The three checks below go into `checked` whenever their call answered
-(`cloudsql_maintenance` and `cloudsql_recovery` read the entry check's answer).
+the entry check passed. When the entry check passed, the three checks below go into `checked` whenever their call
+answered (`cloudsql_maintenance` and `cloudsql_recovery` read the entry check's answer).
 
 ### `cloudsql_incidents`
 Failovers, HA auto restarts and failed backups since `incident_since_utc` (26 hours back: the
@@ -97,9 +100,11 @@ to report or nothing to read. Neither makes the verdict `partial`; only a failed
 
 ## 3. Performance sweep
 No Cloud SQL read: load numbers for Cloud SQL come in a later version. The entry check is not run
-either; `evidence` says "Cloud SQL load: not read by this version".
+either; `evidence` says "Cloud SQL load: not read by this version". That is not a check that
+failed: it doesn't make the verdict `partial`.
 
 ## 4. Deadlocks sweep
-After the entry check, the deadlocks skill reads the instance's Cloud SQL logs with the entry's
+PostgreSQL and MySQL only (SQL Server reads `system_health` from SQL, as before). After the entry
+check, the deadlocks skill reads the instance's Cloud SQL logs with the entry's
 `account`, `--project` and `resource.labels.database_id="<project>:<instance>"`. Its result only
 feeds the deadlocks skill's metrics and notes: no `checked` entry and no finding of its own.

@@ -78,6 +78,10 @@ as read (who waits on whom, the lock, both statements, the wait). A blocker that
 transaction` or sleeping points at a client that holds a transaction open: the fix is there.
 
 ## 3. Deadlock patterns
+Log lines and errors go into notes and `evidence` without IP addresses, host names or
+service-account emails (PostgreSQL's `host=`, MySQL's client address after the query id): write
+`<ip>`, `<host>`, `<service account>` in their place.
+
 ### The signature (the `subject`)
 For each process in one deadlock, write `<kind> <table>`:
 - **kind:** the statement's first keyword, lowercase: `select`, `insert`, `update`, `delete`,
@@ -144,9 +148,9 @@ every process, its lock and its statement (`Process 123: INSERT INTO ...`), then
 `STATEMENT`. Read the `DETAIL` lines: one per deadlock, with both statements. Keep only lines of
 the entry's database when the line shows it (`db=<database>`, or `user@<database>` on RDS).
 
-Only when a counter moved. A database with a `gcp:` entry in `resources` reads Cloud SQL, with
-the entry's `account`, `<project>` and `<instance>` (cloud-sql, after its entry check). Otherwise
-find where the database runs once per run, with
+Only when a counter moved. A database with an `aws:` or `gcp:` entry in `resources` uses that
+entry's source (Which source, under MySQL below: RDS through cloud-rds, Cloud SQL through
+cloud-sql, after the entry check). Otherwise find where the database runs once per run, with
 `SELECT (SELECT count(*) FROM pg_settings WHERE name LIKE 'rds.%') AS rds, (SELECT count(*) FROM pg_settings WHERE name LIKE 'cloudsql.%') AS cloudsql`,
 then use that source. One try each; at most two sources per database.
 - **Cloud SQL** (`gcloud_execute`):

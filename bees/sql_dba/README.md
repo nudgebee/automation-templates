@@ -229,7 +229,7 @@ and regressions on PostgreSQL and MySQL.
   nothing written (a few turns a day). The account's Nudgebee role needs read access to RDS,
   CloudWatch, CloudWatch Logs and Performance Insights (`ReadOnlyAccess` covers them).
 - **Databases on Cloud SQL** (optional): set `resources`
-  (`billing=gcp:prod-gcp:acme-prod:billing-pg`: the Nudgebee GCP account's name as Nudgebee shows
+  (`billing=gcp:prod-gcp:acme-prod:billing-mysql`: the Nudgebee GCP account's name as Nudgebee shows
   it, the project id, the instance id) and add that GCP account to the install, with cross-account
   access on for the tenant. An account name holding `:` or `,` can't be used in an entry: rename
   the account. As with RDS, the account gets the task agent's three sweeps, and a run that starts

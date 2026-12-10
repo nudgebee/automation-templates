@@ -1,4 +1,4 @@
-name: 'Hygiene sweep with resources billing=gcp:prod-gcp:acme-prod:billing-pg, where the entry check''s describe answers RUNNABLE POSTGRES_16 with scheduledMaintenance.startTime 2026-11-23T03:00:00Z - one cloudsql_maintenance finding on billing, severity info, no next, titled Maintenance scheduled for 2026-11-23T03:00:00Z; no other gcloud call is made for it'
+name: 'Hygiene sweep with resources billing=gcp:prod-gcp:acme-prod:billing-pg, where the entry check''s describe answers RUNNABLE POSTGRES_16 with scheduledMaintenance.startTime 2026-11-23T03:00:00Z - one cloudsql_maintenance finding on billing, severity info, no next, titled Maintenance scheduled for 2026-11-23T03:00:00Z'
 trigger: fixtures/scheduled-run.json
 expect:
   verdict: checked

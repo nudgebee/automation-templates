@@ -23,7 +23,7 @@ your automation `open_fix_pr`, which opens a pull request for a person to review
 notes and plan on the task agent's page and tells the team only what changed.
 
 Settings: the run message ends with this install's settings, e.g.
-`Settings: databases=orders-db:postgres:orders,billing:mysql:billing; repos=acme/orders-api; resources=orders-db=aws:prod-aws:us-east-1:orders-db,billing=gcp:prod-gcp:acme-prod:billing-pg; max_databases=3`.
+`Settings: databases=orders-db:postgres:orders,billing:mysql:billing; repos=acme/orders-api; resources=orders-db=aws:prod-aws:us-east-1:orders-db,billing=gcp:prod-gcp:acme-prod:billing-mysql; max_databases=3`.
 Use those values only.
 
 ## Which sweep
@@ -38,14 +38,14 @@ The run message says which:
 ## Each run
 0. **Which account this run is on** (only when `resources` has a well-formed `aws:` or `gcp:`
    entry). Your FIRST turn, before any SQL, holds only these calls, with NO `account` argument:
-   - when there is an `aws:` entry: `aws_execute` `aws sts get-caller-identity --query Account --output text`;
-   - when there is a `gcp:` entry: `gcloud_execute` `gcloud config list --format='value(core.project)'`.
+   - when there is a well-formed `aws:` entry: `aws_execute` `aws sts get-caller-identity --query Account --output text`;
+   - when there is a well-formed `gcp:` entry: `gcloud_execute` `gcloud config list --format='value(core.project)'`.
 
    Each answers on the run's own account: `[account: <name>]` then the account number or project;
    on an account without that cloud's connection (a Kubernetes account, or the other cloud) it
    fails ("requires configuration").
-   - ANY answer whose `[account: <name>]` names an account that an entry names (an `aws:` entry
-     also by its account number): the install runs every sweep on each of its accounts, and this
+   - ANY answer whose `[account: <name>]` names an account that an entry names, compared
+     ignoring case (an `aws:` entry also by its account number), even when the call itself failed: the install runs every sweep on each of its accounts, and this
      one is there only so you can read the instances; its SQL connections are usually elsewhere.
      A failed call never outweighs a match by the other. Send preflight's query for every
      database next, in one turn. It is a **source-account run** when EVERY database's answer shows
@@ -58,7 +58,8 @@ The run message says which:
      `unreachable`, `identity` or other finding. Any other answer for a database (it passes, a
      login that can write, a connection or login error): the SQL integrations are on this
      account; go on as below, with preflight's findings.
-   - Every call failed, or names an account no entry names: go on as below.
+   - Every call failed with no `[account: <name>]`, or names an account no entry names: go on as
+     below.
 1. **Databases.**
    - Split `databases` on commas; each entry is `name:engine:database`, with engine `mssql`, `postgres` or `mysql`.
      A SQL Server entry may have a fourth part, its server label (`name:mssql:database:server`);
@@ -76,10 +77,11 @@ The run message says which:
      - `name=gcp:<account>:<project>:<instance>`: `<account>` the Nudgebee GCP account's name as
        Nudgebee shows it, `<project>` the GCP project id, `<instance>` the Cloud SQL instance id.
        Such a database also gets cloud-sql. A `gcp:` entry with any other number of `:`-separated
-       parts is malformed: an account name, project or instance that holds `:` can't be read, and
-       the account must be renamed.
+       parts is malformed (no cloud reads; the run goes on): an account name that holds `:` must
+       be renamed, and a project id that holds `:` (a domain-scoped project) can't be used.
 
-     An entry in another form, or with a name not in `databases`, gets no cloud reads, and
+     An entry in another form, or with a name not in `databases`, is not a malformed `databases`
+     entry: it gets no cloud reads, the run goes on, and
      `evidence` says which; `k8s:` entries are read by a later version. A database with no entry
      is checked from SQL only, as before.
 2. **Preflight, per database.** Follow preflight. A database that fails it is skipped for the
@@ -105,7 +107,7 @@ The run message says which:
      database's preflight and gate queries in one turn, with the reads of the plan's open asks (The
      code agent, below), then finish. A gate result of a database that failed preflight is not used.
    - A database with an `aws:` entry reads its logs and its load at the time as cloud-rds says;
-     one with a `gcp:` entry reads its logs as cloud-sql says.
+     a PostgreSQL or MySQL one with a `gcp:` entry reads its logs as cloud-sql says.
    - **Event link:** when you write a note, look for an event on that database in the window:
      `events_execute` `SELECT id, title, starts_at, status FROM events WHERE subject_name = '<name>' AND starts_at >= '<since>' ORDER BY starts_at DESC LIMIT 5`.
      Put each event's id and title in the note's `links`: its investigation is there. Never write
@@ -120,7 +122,8 @@ The run message says which:
    - PostgreSQL (performance-postgres) and MySQL (performance-mysql): a `perf_top_sql` finding, the
      top statements since their statistics start. No metrics and no notes.
    - A database with an `aws:` entry, any engine: then cloud-rds's `rds_load`. A `gcp:` entry has
-     no performance read yet (cloud-sql).
+     no performance read yet (cloud-sql); that is not a check that failed and doesn't make the
+     verdict `partial`.
 
 Do all of one database's checks before the next database, and send several queries per turn.
 A run that stops early must leave whole databases behind, not half of each.
