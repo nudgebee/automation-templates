@@ -193,9 +193,11 @@ database on it.
 - Count: `SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN v.available_bytes < 0.05 * v.total_bytes THEN 1 ELSE 0 END), 0) AS critical FROM (SELECT vs.volume_mount_point, MAX(vs.total_bytes) AS total_bytes, MIN(vs.available_bytes) AS available_bytes, COUNT(*) AS files FROM sys.dm_io_virtual_file_stats(NULL, NULL) f CROSS APPLY sys.dm_os_volume_stats(f.database_id, f.file_id) vs GROUP BY vs.volume_mount_point) v WHERE v.available_bytes < 0.15 * v.total_bytes`
 - Severity `critical` when `critical` is above 0, else `warning`.
 - Detail: every volume: `SELECT v.volume_mount_point, CAST(ROUND(v.total_bytes / 1073741824.0, 1) AS float) AS total_gb, CAST(ROUND(v.available_bytes / 1073741824.0, 1) AS float) AS free_gb, CAST(ROUND(100.0 * v.available_bytes / v.total_bytes, 1) AS float) AS free_percent, v.files FROM (SELECT vs.volume_mount_point, MAX(vs.total_bytes) AS total_bytes, MIN(vs.available_bytes) AS available_bytes, COUNT(*) AS files FROM sys.dm_io_virtual_file_stats(NULL, NULL) f CROSS APPLY sys.dm_os_volume_stats(f.database_id, f.file_id) vs GROUP BY vs.volume_mount_point) v`
-- On RDS, when the install's account reaches AWS, also read whether storage autoscaling is on:
+- On RDS, also read whether storage autoscaling is on:
   `aws_execute` `aws rds describe-db-instances --db-instance-identifier <label> --query 'DBInstances[0].{AllocatedGB:AllocatedStorage,MaxAllocatedGB:MaxAllocatedStorage}'`
-  (the label is the instance identifier, as Setup says). `MaxAllocatedGB` above `AllocatedGB`
+  (the label is the instance identifier, as Setup says). When one of the label's databases has an
+  `aws:` entry in `resources`, use its instance in place of the label, its `account`, and
+  `--region <region>`; otherwise the install's own account, as before. `MaxAllocatedGB` above `AllocatedGB`
   means RDS grows the volume by itself up to it: say so in `detail`; the finding stays. If the
   call fails, leave it out.
 

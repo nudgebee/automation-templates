@@ -1,0 +1,4 @@
+name: Hygiene sweep on an install whose resources is orders-db=aws:prod-aws:us-east-1:orders-db, run on the AWS account itself - in preflight's turn aws_execute aws sts get-caller-identity with no account answers "[account: prod-aws]" and the account number, and the orders-db preflight answers "Tool postgres_query_execute requires configuration (e.g., an integration) but none has been set up for this account" - the run stops there with verdict none, checked, findings, metrics and notes empty, no unreachable finding, the plan returned as given, and evidence saying it ran on source account prod-aws
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none

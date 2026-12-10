@@ -170,8 +170,10 @@ statement, the locks it holds and the lock it waits for.
 - **Cloud SQL:** `gcloud_execute` `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id=~":<instance>$" AND logName:"mysql.err" AND textPayload:"deadlock" AND timestamp>="<since>" AND timestamp<"<until>"' --order=asc --limit=200 --format="value(timestamp,textPayload)"`
 - **Anywhere else:** `logs_execute_v2`, the same text.
 
-Which source: the account's type (`nudgebee_accounts_list`, once per run): AWS → RDS, GCP →
-Cloud SQL, otherwise `logs_execute_v2`.
+Which source: a database with an `aws:` entry in `resources` → RDS, with the entry's `account`,
+`--region` and instance (cloud-rds, after its entry check; Aurora's log groups are
+`/aws/rds/cluster/<cluster id>/...`). Otherwise the account's type (`nudgebee_accounts_list`, once
+per run): AWS → RDS, GCP → Cloud SQL, otherwise `logs_execute_v2`.
 
 No log: `SHOW ENGINE INNODB STATUS`, section `LATEST DETECTED DEADLOCK` (one deadlock only, its
 time, both statements, the locks). It has no count, so report no `deadlock_events`: it goes into

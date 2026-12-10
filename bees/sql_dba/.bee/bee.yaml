@@ -1,8 +1,8 @@
 schema: bee/v1
 name: sql_dba                            # canonical: snake_case, fixed forever
 display_name: SQL DBA
-version: 0.9.0
-description: Checks your SQL Server, PostgreSQL and MySQL databases the way a DBA would - daily hygiene with index advice from the workload and how full each connection limit is, every six hours the deadlocks and blocking that repeat, and every day the top statements on every engine and, on SQL Server, the waits, critical queries and regressions, with the code behind them. Findings live on the task agent's page; the team hears about them only when something changed.
+version: 0.10.0
+description: Checks your SQL Server, PostgreSQL and MySQL databases the way a DBA would - daily hygiene with index advice from the workload and how full each connection limit is, every six hours the deadlocks and blocking that repeat, and every day the top statements on every engine and, on SQL Server, the waits, critical queries and regressions, with the code behind them. For databases on RDS, also the instance's events, replica lag, load and Performance Insights top statements, read through its AWS account. Findings live on the task agent's page; the team hears about them only when something changed.
 author: { name: Nudgebee }
 
 install:
@@ -44,6 +44,10 @@ settings:
     type: string
     title: Critical queries (SQL Server)
     description: "Comma-separated entries name:0xQUERYHASH, the queries whose time, CPU and reads the task agent tracks every day on SQL Server, and flags when one is well above its own weeks before. name is the database's entry name; the hash is Query Store's query_hash, as the daily Top queries finding lists it. Example: orders:0x8B3F1C2D4E5A6B7C"
+  resources:
+    type: string
+    title: What each database runs on (RDS)
+    description: "Comma-separated entries name=aws:account:region:instance, for the databases on RDS or Aurora. name is the entry's name in databases; account is the Nudgebee AWS account the instance is in (its name or AWS account number), which must also be an account of this install; region is the AWS region; instance is the DB instance identifier, or cluster/<id> for Aurora. The task agent then reads the instance's settings, events, replica lag, CloudWatch load and Performance Insights top statements, and its logs, through that account. Runs that start on that account itself stop at once: its SQL connections are elsewhere. Example: orders-db=aws:prod-aws:us-east-1:orders-db,billing=aws:prod-aws:us-east-1:cluster/billing"
   report_channel:
     type: channel
     title: Report channel
