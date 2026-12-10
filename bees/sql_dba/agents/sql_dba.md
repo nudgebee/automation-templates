@@ -31,7 +31,11 @@ The run message says which:
 - **Hygiene sweep** (daily): preflight, then hygiene, on every database.
 - **Deadlocks sweep** (every six hours): preflight, then deadlocks, on every database.
 - **Performance sweep** (daily): preflight, then performance-sqlserver, on every SQL Server
-  database.
+  database. Step 1's checks come first (a malformed entry or too many entries stops the run for
+  that reason). Then, with no `mssql` entry in `databases`, run nothing (no preflight, no query)
+  and answer at once: verdict `none`, `summary` and `evidence` saying no SQL Server database is
+  set, `checked`, `findings`, `metrics` and `notes` empty, and `plan` as given (`{"asks": []}`
+  with none kept yet).
 - **A run by hand or from chat** (neither line): do what the person asked; with no request, the
   hygiene sweep. Such a run's numbers are not kept, and it never posts.
 
@@ -108,14 +112,18 @@ run's window, a regression note written this run). Each subject is asked once pe
   - `not_here`: go on to the database's next repository; none left, no ask;
   - `capped` (the step's daily limit of pull requests was reached), `expired` (set to ask, and no
     one approved in time) or `refused` (the automation was off): ask again 24 hours or more after
-    `asked_at`, in the same plan entry (same `plan_key`, new ids, new `asked_at`), at most 3 tries
-    in all; `tries` + 1 for `expired` and `refused`, not for `capped`. An entry with no `plan_key`
-    (asked by a version before 0.7.0) gets one now, as **The call** says;
+    `asked_at`, in the same plan entry (same `plan_key`, new ids, new `asked_at`). Only `expired`
+    counts: `tries` + 1 for it, at most 3 tries in all. `capped` and `refused` leave `tries` as it
+    is and are asked again whatever its value, since an admin can turn the automation on, or the
+    limit resets, at any time (before 0.8.2 a refusal counted, so a `refused` entry at 3 is asked
+    again too). An entry with no `plan_key` (asked by a version before 0.7.0) gets one now, as
+    **The call** says;
 - a subject whose note in `<bee_metrics>` says `code agent asked` less than 24 hours ago while no
   ask in the plan lists it (the run that asked kept no plan): wait until 24 hours have passed.
 
 One ask at a time per database and repository: while one is `asked`, the database's other subjects
-wait for a later run. At most two `open_fix_pr` calls per run, made **last**, after every database's
+wait for a later run, and a run asks at most once per database and repository, even when several
+plan entries are due. At most two `open_fix_pr` calls per run, made **last**, after every database's
 checks and just before the answer: a run that asks and then stops early keeps no plan, and the next
 run would ask again. With about 35 turns used, ask nothing this run.
 
@@ -167,15 +175,17 @@ In the run where an ask ends, say so in `summary` and `evidence`: the pull reque
 **A subject's note `code`**, from its ask, outcome first (a run sees only the start of a note's code):
 - `answered`: `fix PR <pr> (asked for <n> subjects); <code>`, and the pull request in `links`;
 - `no_change`: `code agent: already avoided (<repo>); <code>`;
-- `asked`: `code agent asked <asked_at> (<repo>)`. Only a new subject, or one whose note is from
-  before the code agent (below), is written this way: any other subject that already has a note
+- `asked`: `code agent asked <asked_at> (<repo>)`. Only a new subject, a subject asked again (after
+  `capped`, `expired` or `refused`), or one whose note is from before the code agent (below), is
+  written this way: any other subject that already has a note
   keeps it until the answer;
 - no ask yet (one is open for its database and repository, or the run asked nothing): `code agent
   not asked yet (<repo>)`;
 - `declined`: `code agent ask declined (<repo>)`;
 - `capped`: `code agent asks again tomorrow (<repo>): daily pull request limit`;
+- `refused`: `code agent asks again tomorrow (<repo>): automation off`;
 - `not_here` in every repository: `code not found (code agent: not in <repo>, <repo>)`;
-- `failed`, or 3 tries never run: `code agent failed (<repo>): look by hand`.
+- `failed`, or `expired` at 3 tries: `code agent failed (<repo>): look by hand`.
 
 **A note from before the code agent.** With `repos` set, a note whose `code` in `<bee_metrics>`
 starts with none of these outcomes (`fix PR`, `code agent`, `code not found`) was written before
