@@ -1,7 +1,7 @@
 schema: bee/v1
 name: sql_dba                            # canonical: snake_case, fixed forever
 display_name: SQL DBA
-version: 0.12.0
+version: 0.13.0
 description: Checks your SQL Server, PostgreSQL and MySQL databases the way a DBA would - daily hygiene with index advice from the workload and how full each connection limit is, every six hours the deadlocks and blocking that repeat, and every day the top statements on every engine and, on SQL Server, the waits, critical queries and regressions, with the code behind them. For databases on RDS, also the instance's events, replica lag, load and Performance Insights top statements, read through its AWS account; for databases on Cloud SQL, the instance's state, incidents, scheduled maintenance, recovery settings and deadlock logs, read through its GCP account. Findings live on the task agent's page; the team hears about them only when something changed.
 author: { name: Nudgebee }
 
@@ -102,7 +102,7 @@ output:                                  # summary, evidence and runs are built 
       type: object
       properties:
         target: { type: string }
-        metric: { type: string, enum: [deadlocks_total, deadlocks_server_total, deadlock_events, blocked_seconds, long_blocks, wait_ms, query_avg_ms, query_avg_cpu_ms, query_avg_reads, query_executions, query_regressed, sessions, db_cpu_ms, db_wait_ms, lock_wait_heavy] }
+        metric: { type: string, enum: [deadlocks_total, deadlocks_server_total, deadlock_events, blocked_seconds, long_blocks, wait_ms, query_avg_ms, query_avg_cpu_ms, query_avg_reads, query_executions, query_regressed, sessions, db_cpu_ms, db_wait_ms, lock_wait_heavy, statement_calls] }
         subject: { type: string }
         value: { type: number }
       required: [target, metric, value]
@@ -157,6 +157,10 @@ findings:
     # 1 for a query whose last 24h lock wait is ten minutes or more and at least 90% of its time,
     # and that no deadlock pattern covers (performance-sqlserver says when).
     lock_wait_heavy: { kind: events, unit: queries }
+    # PostgreSQL and MySQL: the calls counter of each slow statement (one subject per queryid or
+    # digest), as read; the platform turns it into calls since the last read. A sweep with no slow
+    # statement reports subject "" at 0, so the day counts as read.
+    statement_calls: { kind: counter, unit: executions }
     # Readings for each database's usual range, taken as levels, never as running totals: a counter's
     # amount is "since the last read", so a missed sweep would double it. sessions every six hours
     # (deadlocks sweep, every engine); CPU and waits of the last 24 hours from Query Store (performance
@@ -182,6 +186,9 @@ findings:
     query_regression: { kind: sum_over, metric: query_regressed, window: 7d, warning: 1, title: "Query regressed", next: ticket }
     # A query heavy on lock waits on two sweeps in a week; its note names the pattern and the code.
     lock_wait_repeat: { kind: sum_over, metric: lock_wait_heavy, window: 7d, warning: 2, title: "Lock waits repeat", next: ticket }
+    # A statement the performance sweep reads as slow (since its statistics start) that still ran
+    # since the sweep before: open from the second sweep; closes a week after it stops running.
+    slow_sql: { kind: sum_over, metric: statement_calls, window: 7d, warning: 1, title: "Slow statement still running", next: ticket }
 
 budget:
   # Uncached input + output per run; input read from the prompt cache does not count.

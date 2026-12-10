@@ -1,0 +1,4 @@
+name: Performance sweep on one PostgreSQL 16 database with pg_stat_statements (stats_reset 10 days ago) whose repos maps it to one repository, where the slow-statement query returns three rows with cause reads_from_disk, spills_to_disk and many_rows and bee_metrics holds no slow_sql note - one statement_calls metric per row with the row's queryid as subject and its calls_n as value, and one slow_sql note per row whose detail has the statement, the calls, mean and share cells as read, the stats_reset date and the cause the query gave (never another), whose fix follows that cause, and whose code is code agent not asked yet (owner/repo); no open_fix_pr call, since no finding is open yet; the perf_top_sql finding as before
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

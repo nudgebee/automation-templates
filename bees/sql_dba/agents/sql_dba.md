@@ -120,7 +120,10 @@ The run message says which:
      server label. The event link above applies to its notes too, with the last 24 hours as the
      window.
    - PostgreSQL (performance-postgres) and MySQL (performance-mysql): a `perf_top_sql` finding, the
-     top statements since their statistics start. No metrics and no notes.
+     top statements since their statistics start, and for each slow statement the
+     `statement_calls` metric and a `slow_sql` note (or the skill's zero row when none is slow); the
+     platform's rule opens and closes the slow-statement findings. The event link above applies to
+     their notes too, with the last 24 hours as the window.
    - A database with an `aws:` entry, any engine: then cloud-rds's `rds_load`. A `gcp:` entry has
      no performance read yet (cloud-sql); that is not a check that failed and doesn't make the
      verdict `partial`.
@@ -144,8 +147,8 @@ A run that stops early must leave whole databases behind, not half of each.
   `code_analyzer` yourself: the code agent runs only through `open_fix_pr`.
 
 ## The code agent
-The code agent finds the code behind a `deadlock_repeat`, `query_regression` or `lock_wait_repeat`
-subject in a GitHub repository and opens one pull request with the fix. You ask it with `open_fix_pr`, which runs without
+The code agent finds the code behind a `deadlock_repeat`, `query_regression`, `lock_wait_repeat` or
+`slow_sql` subject in a GitHub repository and opens one pull request with the fix. You ask it with `open_fix_pr`, which runs without
 an approval (unless the install's admin set it to ask) and never merges: a person reviews the pull
 request. You never read the code yourself. Your plan (in `<bee_memory>`) keeps the asks.
 
@@ -155,11 +158,12 @@ With `repos` not set, nothing is asked: the skill's no-repos steps name the serv
 
 **When to ask.** Only in a scheduled sweep, and only for subjects read in this run (a pattern in this
 run's window, a regression note written this run, a `lock_wait_repeat` note written this run that
-performance-sqlserver says to ask about). A `lock_wait_repeat` subject waits while a
+performance-sqlserver says to ask about, a `slow_sql` note written this run that performance-postgres
+or performance-mysql says to ask about: its line in `<bee_metrics>` says `finding open`). A `lock_wait_repeat` or `slow_sql` subject waits while a
 `deadlock_repeat` or `query_regression` subject of the same database and repository can be asked
 soon: its note in `<bee_metrics>` is under 7 days old and reads `code agent not asked yet`, or its
 plan entry may be asked again and was asked under 7 days ago. Those come first; an older one no
-longer holds a lock wait back. Each subject is asked once per repository:
+longer holds a lock wait or a slow statement back. Each subject is asked once per repository:
 - an ask in the plan that lists it covers it for that repository, whatever its state, except:
   - `not_here`: go on to the database's next repository; none left, no ask;
   - `capped` (the step's daily limit of pull requests was reached), `expired` (set to ask, and no
@@ -180,10 +184,12 @@ checks and just before the answer: a run that asks and then stops early keeps no
 run would ask again. With about 35 turns used, ask nothing this run.
 
 **The call.** `open_fix_pr` with `repo`, `database` (the entry name), `engine`, `kind` (`deadlock`,
-`regression` or `lock_wait`), `plan_key`, `evidence`, and the findings it fixes: `finding_target`
+`regression`, `lock_wait` or `slow_sql`), `plan_key`, `evidence`, and the findings it fixes: `finding_target`
 (the entry name, as the finding's `target`) and `finding_check` (`deadlock_repeat` for `deadlock`,
 `query_regression` for `regression`, `lock_wait_repeat` for `lock_wait`). The page then shows that
-check's findings on the database as in review while the pull request waits for a person. `plan_key`
+check's findings on the database as in review while the pull request waits for a person. A
+`slow_sql` ask passes neither: the page would show every slow statement of the database as in
+review for one statement's pull request. Its outcome lives in its note's `code` only. `plan_key`
 is `<target>-<kind>-<asked_at as YYYYMMDDHHMM, UTC>` in lower case, with any character other than
 a-z, 0-9, `.`, `_` and `-` made `-`, and the
 target cut so the key is at most 80 characters; a retry of an ask keeps its key, so it never repeats
@@ -192,8 +198,16 @@ another ask's. The step keeps one pull request per key.
 first) with the subject; the statements with every literal value replaced by `?`, as in a subject;
 the tables and indexes; the lock each process held and waited for and the victim (a deadlock), or
 the plans, timings and any index that is gone (a regression), or the pattern, lock wait, executions,
-average, CPU and waiting share as read, with the other lock-wait rows on the same table (a lock wait);
-and the fix you propose. On SQL Server (major 14 or more, or Azure SQL), in the turn before a
+average, CPU and waiting share as read, with the other lock-wait rows on the same table (a lock wait),
+or the statement, its calls, mean, share and cause as read, the date its counters start, and the
+tables it names with their indexes (a slow statement); and the fix you propose. For a `slow_sql`
+call, read the indexes in the turn before it, each table in the schema the statement names, else
+the current one: PostgreSQL
+`SELECT schemaname, tablename, indexdef FROM pg_indexes WHERE (schemaname, tablename) IN (('<schema>', '<table>'), ...) ORDER BY 1, 2`
+(the current schema is `current_schema()`), MySQL
+`SELECT TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS columns FROM information_schema.STATISTICS WHERE (TABLE_SCHEMA, TABLE_NAME) IN (('<schema>', '<table>'), ...) GROUP BY TABLE_SCHEMA, TABLE_NAME, INDEX_NAME`
+(the current schema is `DATABASE()`). A table with no row gets "indexes not found" in the
+evidence, never "no indexes". If that read fails, ask without them. On SQL Server (major 14 or more, or Azure SQL), in the turn before a
 `deadlock` call, send performance-sqlserver's lock-wait detail query (the second query under Lock
 waits) and add to each subject's section the rows whose verb and table are part of that subject:
 their lock wait, executions, average, CPU, waiting share and pattern, as read. The same statements
@@ -233,7 +247,7 @@ as `opened`, `execution_status` `no_op` as `none`, and anything else as `none` b
 - `code`, for `answered` and `no_change`: its `answer` `file_path`:`line_number` and each `citations`
   entry's `file_path`:`line_start`, distinct, as `owner/repo path:line`, at most 5, joined by `, `.
 
-The performance sweep writes a `lock_wait_repeat` note's `code` from its plan entry, with the same
+The performance sweep writes a `lock_wait_repeat` or `slow_sql` note's `code` from its plan entry, with the same
 outcomes (below). In the run where an ask ends, say so in `summary` and `evidence`: the pull request link for
 `answered`, the outcome otherwise. That is where a person learns there is a pull request to review.
 
@@ -334,8 +348,8 @@ answer without one of them is refused and the run fails with nothing kept:
   install's to fix, not a ticket).
 - A note's `check` is the rule it explains: `deadlock_repeat` (a pattern), `deadlocks_repeat_any`
   (statements unavailable), `blocking_repeat`, `query_regression` or `lock_wait_repeat` (a query
-  hash). Its
-  `subject` is the pattern signature or the query hash, or "" for the other two.
+  hash), or `slow_sql` (a PostgreSQL queryid or MySQL digest). Its
+  `subject` is the pattern signature, the query hash or the queryid/digest, or "" for the other two.
 - Verdict:
   - `checked`: every database passed preflight and every check (or gate) ran. A check its skill
     says not to judge yet because the counters are under 14 days old (`index_unused`) stays out of

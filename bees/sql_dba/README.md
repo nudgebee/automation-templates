@@ -87,6 +87,19 @@ What changed since v0.4:
   closes once the waits stop; statement verbs are read in any case (ORM statements), and the
   statement is read past a long parameter list. Only a deadlock whose note is under 7 days old
   covers a statement, and only an ask due within the week holds a lock-wait ask back.
+- **Slow statements, PostgreSQL and MySQL** (`slow_sql`, daily performance, 0.13.0): statements
+  whose mean is 1 s or more over 50 calls, or that take 10% or more of the database's statement time
+  at 200 ms or more, from `pg_stat_statements` or the MySQL digest table (MySQL: seen in the last
+  day). Each gets a cause read from its counters (PostgreSQL: reads from disk, spills to disk, many
+  rows; MySQL: no index, a poor index, temporary tables on disk, sort merges, lock time, far more
+  rows read than returned), the `statement_calls` metric and a note. A slow statement that ran
+  again between two sweeps opens "Slow statement still running" (ticket offered), and the
+  scheduled sweep asks the code agent for a fix pull request (`kind: slow_sql`, one statement per
+  ask) while its finding is open, after any due deadlock or regression ask. That needs a platform
+  that tells the run which findings are open; on an older one no slow-statement ask is made. The ask
+  carries the date the counters start, so the code agent first checks whether a change since then
+  already fixed it. The finding does not show as in review while that pull request waits: the
+  pull request is in the statement's note.
 - **Duplicate and unused indexes, every engine** (`index_duplicate`, `index_unused`): an index
   backing a primary key or unique constraint, or one a foreign key references, is never one to drop,
   and each duplicate names the index to keep. Unused leaves out unique indexes and indexes on a
