@@ -135,7 +135,10 @@ What changed since v0.4:
     is "since the last read", so a missed sweep would double a day and look like a spike. That
     needs the platform to scale a counter's amount by the time between reads;
   - **top queries**: the ten that took the most time in the last 24 hours, as one info finding per
-    database, with each query's hash;
+    database, with each query's hash. From 0.10.1 the top statements (all engines), the lock-wait
+    queries and the Performance Insights statements are a table, with the numbers written by the
+    query itself in readable units (`18.6 h`, `5.7 s`, `33,231,656`) and each statement cut to
+    about 120 characters;
   - **critical queries**: time, CPU, reads and executions of the hashes in `critical_queries`,
     every day; "Critical query slower than usual" against its own 4 weeks, once 7 days have a
     sweep;

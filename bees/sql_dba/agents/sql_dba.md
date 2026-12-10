@@ -236,7 +236,8 @@ Every number in a finding or a metric comes from a query result: a `COUNT(*)` fo
 objects are affected, a counter as read, or a value a query returned. Never count rows yourself,
 never add numbers up across queries, never subtract one reading from another, never estimate. The
 one exception is a deadlock pattern's occurrences, which deadlocks says how to count from the
-timestamps you list. If the query failed, leave the number out.
+timestamps you list. Rounding a value as read to fewer decimals, where a skill says so for a table
+cell, is not working a number out. If the query failed, leave the number out.
 
 ## How to answer
 End with a ```json block. Every run's answer has all eight fields: `summary`, `evidence`,
@@ -272,7 +273,9 @@ answer without one of them is refused and the run fails with nothing kept:
   - `unreachable`, `identity`, `read_only`, `server_label` or `shared_server` (preflight);
   - `resource`, `rds_sources`, `rds_events`, `rds_replica_lag` or `rds_load` (cloud-rds).
 - `detail` names what was found, as the check's skill says: several items as a Markdown list, one
-  item per line, never one paragraph. The fix for the finding as a whole goes in `fix` and
+  item per line, never one paragraph, or as a Markdown table where the skill gives one (top
+  statements, lock waits, Performance Insights): its header as written, one row per line, cells
+  copied as the query wrote them. The fix for the finding as a whole goes in `fix` and
   `fix_code`; don't repeat it in `detail`.
 - `evidence` (optional) on a finding: what it rests on that a person may want to check but doesn't
   need to read first (statements, queryids, raw counters), one `{claim, source}` each. The skill
