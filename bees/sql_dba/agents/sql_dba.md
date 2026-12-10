@@ -154,8 +154,11 @@ checks and just before the answer: a run that asks and then stops early keeps no
 run would ask again. With about 35 turns used, ask nothing this run.
 
 **The call.** `open_fix_pr` with `repo`, `database` (the entry name), `engine`, `kind` (`deadlock` or
-`regression`), `plan_key` and `evidence`. `plan_key` is `<target>-<kind>-<asked_at as YYYYMMDDHHMM,
-UTC>` in lower case, with any character other than a-z, 0-9, `.`, `_` and `-` made `-`, and the
+`regression`), `plan_key`, `evidence`, and the findings it fixes: `finding_target` (the entry name,
+as the finding's `target`) and `finding_check` (`deadlock_repeat` for `deadlock`, `query_regression`
+for `regression`). The page then shows that check's findings on the database as in review while the
+pull request waits for a person. `plan_key` is `<target>-<kind>-<asked_at as YYYYMMDDHHMM, UTC>` in
+lower case, with any character other than a-z, 0-9, `.`, `_` and `-` made `-`, and the
 target cut so the key is at most 80 characters; a retry of an ask keeps its key, so it never repeats
 another ask's. The step keeps one pull request per key.
 `evidence` is markdown, one section per subject (at most 10, most occurrences

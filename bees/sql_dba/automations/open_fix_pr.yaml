@@ -19,7 +19,7 @@ definition:
     - { id: engine, type: string, required: true, description: "mssql, postgres or mysql" }
     - { id: kind, type: string, required: true, description: "deadlock (repeating deadlock patterns) or regression (a query that got slower)" }
     - { id: evidence, type: string, required: true, description: "Markdown, one section per pattern or query: its subject, the statements as the database logged them, the tables and indexes, the lock each process held and waited for and the victim (deadlocks), or the plans, timings and any dropped index (regressions), and the fix the task agent proposes" }
-    - { id: plan_key, type: string, required: true, description: "Stable key of this ask: <target>-<kind>-<n>, lower case, n the target's asks in the plan counting this one; the step keeps one pull request per key" }
+    - { id: plan_key, type: string, required: true, description: "Stable key of this ask: <target>-<kind>-<asked_at as YYYYMMDDHHMM, UTC>, lower case; a retry keeps its key; the step keeps one pull request per key" }
     - { id: base_branch, type: string, required: false, description: "Branch to open the pull request against; the repository's default branch when empty" }
   triggers:
     - type: manual
