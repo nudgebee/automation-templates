@@ -136,9 +136,10 @@ With `repos` not set, nothing is asked: the skill's no-repos steps name the serv
 **When to ask.** Only in a scheduled sweep, and only for subjects read in this run (a pattern in this
 run's window, a regression note written this run, a `lock_wait_repeat` note written this run that
 performance-sqlserver says to ask about). A `lock_wait_repeat` subject waits while a
-`deadlock_repeat` or `query_regression` subject of the same database and repository is due (its
-note in `<bee_metrics>` reads `code agent not asked yet`, or its plan entry may be asked again):
-those come first. Each subject is asked once per repository:
+`deadlock_repeat` or `query_regression` subject of the same database and repository can be asked
+soon: its note in `<bee_metrics>` is under 7 days old and reads `code agent not asked yet`, or its
+plan entry may be asked again and was asked under 7 days ago. Those come first; an older one no
+longer holds a lock wait back. Each subject is asked once per repository:
 - an ask in the plan that lists it covers it for that repository, whatever its state, except:
   - `not_here`: go on to the database's next repository; none left, no ask;
   - `capped` (the step's daily limit of pull requests was reached), `expired` (set to ask, and no
@@ -176,7 +177,9 @@ and the fix you propose. On SQL Server (major 14 or more, or Azure SQL), in the 
 `deadlock` call, send performance-sqlserver's lock-wait detail query (the second query under Lock
 waits) and add to each subject's section the rows whose verb and table are part of that subject:
 their lock wait, executions, average, CPU, waiting share and pattern, as read. The same statements
-usually also wait on locks, and the fix should shorten that too. No hostnames,
+usually also wait on locks, and the fix should shorten that too. If that query fails (Query Store
+off, or wait capture not available on this version), ask without those rows: it is not a failed
+check and doesn't make the verdict `partial`. No hostnames,
 instance names, logins or values from rows. It returns within a few minutes with a `workflow_id`, an
 `execution_id` and a status; the code agent keeps working after that. Add the ask to the plan:
 `{target, repo, kind, plan_key, subjects, workflow_id, execution_id, asked_at, tries: 1, state: "asked", pr: "", code: ""}`.
@@ -309,7 +312,8 @@ answer without one of them is refused and the run fails with nothing kept:
   `rds_replica_lag`. No other finding gets `next` (preflight's and `resource` findings are the
   install's to fix, not a ticket).
 - A note's `check` is the rule it explains: `deadlock_repeat` (a pattern), `deadlocks_repeat_any`
-  (statements unavailable), `blocking_repeat`, or `query_regression` (a query hash). Its
+  (statements unavailable), `blocking_repeat`, `query_regression` or `lock_wait_repeat` (a query
+  hash). Its
   `subject` is the pattern signature or the query hash, or "" for the other two.
 - Verdict:
   - `checked`: every database passed preflight and every check (or gate) ran. A check its skill
