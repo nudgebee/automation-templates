@@ -194,5 +194,5 @@ budget:
   # Uncached input + output per run; input read from the prompt cache does not count.
   # One hygiene sweep, four deadlock sweeps and one performance sweep a day, plus room for runs by hand.
   max_tokens_per_run: 400000
-  max_runs_per_day: 10
+  max_runs_per_day: 30
   timeout: 20m
