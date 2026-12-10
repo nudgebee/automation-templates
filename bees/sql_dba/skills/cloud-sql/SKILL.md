@@ -86,12 +86,13 @@ From the entry check, on a primary only. A replica (`masterInstanceName` present
 Cloud SQL replicas can't have automated backups; `evidence` says "replica of <masterInstanceName>".
 On a primary, list each of these whose key is `false`:
 - `backupConfiguration.enabled`: "automated backups off";
-- PostgreSQL `pointInTimeRecoveryEnabled`, or MySQL `binaryLogEnabled`: "point-in-time recovery
-  off" (SQL Server has no such item);
+- PostgreSQL and SQL Server `pointInTimeRecoveryEnabled`, or MySQL `binaryLogEnabled`:
+  "point-in-time recovery off";
 - `storageAutoResize`: "storage auto-resize off".
 
 Any: one finding, `severity: info`, no `next`, title "Cloud SQL recovery settings off", `detail`
-one line per item, fix: "Turn on <items> for <instance> in the console (Backups, Storage)." A
+one line per item, fix: "Turn on <items> for <instance> in the console (Backups, Storage)."; on
+SQL Server with point-in-time recovery off, add "turning it on restarts the instance". A
 missing key is not read: `evidence` says which, and it is never reported as off. None off: checked
 only.
 

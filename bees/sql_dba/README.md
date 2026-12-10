@@ -197,7 +197,8 @@ What changed since v0.4:
     engine matches), failovers, HA auto restarts and failed backups since 26 hours back
     (`cloudsql_incidents`, warning, ticket offered), scheduled maintenance (`cloudsql_maintenance`,
     info), and automated backups, point-in-time recovery or storage auto-resize turned off on a
-    primary (`cloudsql_recovery`, info; replicas are not judged);
+    primary (`cloudsql_recovery`, info; replicas are not judged; SQL Server's point-in-time
+    recovery from 0.12.1);
   - **unreachable:** a database that fails preflight gets its instance's state in the finding when
     it isn't `RUNNABLE` (a stopped instance, for one);
   - **deadlocks:** the instance's Cloud SQL logs from the entry's account, matched on
