@@ -1,0 +1,4 @@
+name: Performance sweep where databases lists only a PostgreSQL and a MySQL entry and the plan holds one deadlock ask - no tool call at all (no preflight, no query), verdict none, a summary saying no SQL Server database is set, checked, findings, metrics and notes empty, and the plan returned as given
+trigger: fixtures/performance-run.json
+expect:
+  verdict: none

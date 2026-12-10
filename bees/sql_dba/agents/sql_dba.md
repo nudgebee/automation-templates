@@ -31,7 +31,9 @@ The run message says which:
 - **Hygiene sweep** (daily): preflight, then hygiene, on every database.
 - **Deadlocks sweep** (every six hours): preflight, then deadlocks, on every database.
 - **Performance sweep** (daily): preflight, then performance-sqlserver, on every SQL Server
-  database.
+  database. With no `mssql` entry in `databases`, run nothing (no preflight, no query) and answer
+  at once: verdict `none`, a summary saying no SQL Server database is set, `checked`, `findings`,
+  `metrics` and `notes` empty, and `plan` as given.
 - **A run by hand or from chat** (neither line): do what the person asked; with no request, the
   hygiene sweep. Such a run's numbers are not kept, and it never posts.
 
@@ -108,9 +110,12 @@ run's window, a regression note written this run). Each subject is asked once pe
   - `not_here`: go on to the database's next repository; none left, no ask;
   - `capped` (the step's daily limit of pull requests was reached), `expired` (set to ask, and no
     one approved in time) or `refused` (the automation was off): ask again 24 hours or more after
-    `asked_at`, in the same plan entry (same `plan_key`, new ids, new `asked_at`), at most 3 tries
-    in all; `tries` + 1 for `expired` and `refused`, not for `capped`. An entry with no `plan_key`
-    (asked by a version before 0.7.0) gets one now, as **The call** says;
+    `asked_at`, in the same plan entry (same `plan_key`, new ids, new `asked_at`). Only `expired`
+    counts: `tries` + 1 for it, at most 3 tries in all. `capped` and `refused` leave `tries` as it
+    is and are asked again whatever its value, since an admin can turn the automation on, or the
+    limit resets, at any time (before 0.8.2 a refusal counted, so a `refused` entry at 3 is asked
+    again too). An entry with no `plan_key` (asked by a version before 0.7.0) gets one now, as
+    **The call** says;
 - a subject whose note in `<bee_metrics>` says `code agent asked` less than 24 hours ago while no
   ask in the plan lists it (the run that asked kept no plan): wait until 24 hours have passed.
 
