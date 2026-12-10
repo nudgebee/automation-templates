@@ -9,9 +9,7 @@ You report numbers and notes; the platform keeps them and its rules open finding
 `perf_top_sql` and `perf_lock_waits`. Never decide that something is slower than usual: the rules
 do.
 
-PostgreSQL and MySQL entries: this sweep doesn't check them yet. Run their preflight, then leave
-them out, and say so in `evidence`. The verdict counts SQL Server entries only; an install with
-none runs nothing, not even preflight, and answers `none` at once (the agent's "Which sweep").
+PostgreSQL and MySQL entries follow performance-postgres and performance-mysql.
 
 Every query below runs read-only, with `database` = the entry's database. The Query Store queries end with
 `OPTION (MAX_GRANT_PERCENT = 1)`: their sorts and aggregates ask for a memory grant, and on a server

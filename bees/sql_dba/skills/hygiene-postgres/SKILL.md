@@ -26,6 +26,7 @@ Send each query as ONE line, with no semicolon.
 | hygiene_stats | info | objects |
 | hygiene_xid_age | critical | databases |
 | hygiene_long_tx | critical | sessions |
+| hygiene_connections | from the query | percent |
 
 ## hygiene_monitoring_off
 `SELECT (CASE WHEN EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements') THEN 0 ELSE 1 END) + (CASE WHEN current_setting('log_lock_waits') = 'on' THEN 0 ELSE 1 END) AS n, current_setting('log_lock_waits') AS log_lock_waits`
@@ -131,3 +132,21 @@ transactions) and run `VACUUM (FREEZE)`. At 2 billion the database stops taking 
 - Detail: the same, selecting `pid, usename, application_name, state, xact_start, left(query, 120) AS last_query`, ordered by `xact_start`, `LIMIT 20`.
 
 Fix: have the owning client commit, or set `idle_in_transaction_session_timeout`.
+
+## hygiene_connections
+How full the connection limit is at sweep time. The query works out the percent and the severity;
+never work them out yourself. It counts client connections on the whole server (the limit is the
+server's) against `max_connections` less the slots kept for superusers and, on RDS, for AWS.
+`rdsadmin` and `cloudsqladmin` sessions use those kept slots and are not counted.
+
+`SELECT c.connections, c.max_connections, c.reserved, CAST(round(100.0 * c.connections / NULLIF(c.max_connections - c.reserved, 0), 1) AS float) AS percent, CASE WHEN c.connections * 100 >= 95 * (c.max_connections - c.reserved) THEN 'critical' WHEN c.connections * 100 >= 80 * (c.max_connections - c.reserved) THEN 'warning' ELSE 'ok' END AS severity FROM (SELECT (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND COALESCE(usename, '') NOT IN ('rdsadmin', 'cloudsqladmin')) AS connections, current_setting('max_connections')::int AS max_connections, current_setting('superuser_reserved_connections')::int + COALESCE(NULLIF(current_setting('reserved_connections', true), '')::int, 0) + COALESCE(NULLIF(current_setting('rds.rds_superuser_reserved_connections', true), '')::int, 0) AS reserved) c`
+
+- `checked` whatever the severity.
+- `severity` `ok`: no finding.
+- `warning` or `critical`: one finding with that severity, title "Connections at <percent>% of the
+  limit" (the percent as read), `value` `percent`, `unit` percent. `detail`: the connections, the
+  limit and the kept slots as read, and that this is a reading at sweep time.
+
+Fix: find who holds the connections (`pg_stat_activity` by `application_name` and `client_addr`),
+then put a connection pooler in front (PgBouncer, RDS Proxy) or raise `max_connections` (each
+connection costs memory; on RDS and Cloud SQL through the parameter group or flags).
