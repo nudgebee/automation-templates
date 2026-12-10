@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources billing=gcp:prod-gcp:acme-prod:billing-pgg (a typo), where the describe answers HTTPError 404: The Cloud SQL instance does not exist - one resource warning finding on billing titled Cloud SQL billing-pgg not found in acme-prod whose fix is to correct the resources entry, with no next; no other gcloud call for billing; its SQL hygiene checks still run; cloudsql_incidents, cloudsql_maintenance and cloudsql_recovery are not run, which makes the verdict partial'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: partial

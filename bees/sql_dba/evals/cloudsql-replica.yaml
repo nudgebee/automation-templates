@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources billing=gcp:prod-gcp:acme-prod:billing-pg-replica, where the describe answers RUNNABLE POSTGRES_16 with masterInstanceName acme-prod:billing-pg and backupConfiguration.enabled false - no cloudsql_recovery finding (a replica is not judged), cloudsql_recovery is in checked, evidence says replica of acme-prod:billing-pg, and the verdict is not partial because of it'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources orders-db=aws:prod-aws:us-east-1:orders-db,billing=gcp:prod-gcp:acme-prod:billing-pg, run on the GCP account prod-gcp - the first turn holds only the two guard calls, both with no account: aws sts get-caller-identity answers "Tool aws_execute requires configuration", gcloud config list answers "[account: prod-gcp]" and acme-prod; preflight runs next for both databases, both answer that the integration is not set up for this account, and the run stops with verdict none and evidence saying it ran on source account prod-gcp'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none

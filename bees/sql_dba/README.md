@@ -178,6 +178,18 @@ What changed since v0.4:
     Performance Insights, by tokenized statement only (never `db.sql`, which holds values);
   - **deadlocks:** the logs from the entry's account and region, and in a new pattern's note the CPU,
     connections and load at the time.
+- **Cloud SQL** (`skills/cloud-sql`, 0.12.0), for databases with a `gcp:` entry in `resources`,
+  read through the instance's GCP account with `account` and `--project` named on every call:
+  - **hygiene:** the entry itself (`resource`: the instance exists, the account can be read, the
+    engine matches), failovers, HA auto restarts and failed backups since 26 hours back
+    (`cloudsql_incidents`, warning, ticket offered), scheduled maintenance (`cloudsql_maintenance`,
+    info), and automated backups, point-in-time recovery or storage auto-resize turned off on a
+    primary (`cloudsql_recovery`, info; replicas are not judged);
+  - **unreachable:** a database that fails preflight gets its instance's state in the finding when
+    it isn't `RUNNABLE` (a stopped instance, for one);
+  - **deadlocks:** the instance's Cloud SQL logs from the entry's account, matched on
+    `<project>:<instance>`;
+  - **not yet:** CPU, memory and disk numbers, and Query Insights statements.
 - **Report channel:** a sweep posts only new, worse and cleared findings. Nothing changed, no post.
 - **Database health dashboard** (`dashboards/database_health.yaml`): open and critical findings,
   objects to fix, checks not run, findings per day; deadlocks this week, per day by database and
@@ -216,6 +228,13 @@ and regressions on PostgreSQL and MySQL.
   account named in `resources`, sees that it can't reach the databases, and stops at once with
   nothing written (a few turns a day). The account's Nudgebee role needs read access to RDS,
   CloudWatch, CloudWatch Logs and Performance Insights (`ReadOnlyAccess` covers them).
+- **Databases on Cloud SQL** (optional): set `resources`
+  (`billing=gcp:prod-gcp:acme-prod:billing-pg`: the Nudgebee GCP account's name as Nudgebee shows
+  it, the project id, the instance id) and add that GCP account to the install, with cross-account
+  access on for the tenant. An account name holding `:` or `,` can't be used in an entry: rename
+  the account. As with RDS, the account gets the task agent's three sweeps, and a run that starts
+  there stops at once with nothing written. Its service account needs `roles/cloudsql.viewer` and
+  `roles/logging.viewer`.
 - **Query Store on** for each SQL Server database the performance sweep should read
   (`ALTER DATABASE ... SET QUERY_STORE = ON`); the hygiene sweep flags those where it's off.
 - **Install settings:** `databases` as `name:engine:database` entries; `repos` (`name=owner/repo`

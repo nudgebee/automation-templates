@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources shop=gcp:prod-gcp:acme-prod:shop-mysql and shop a mysql entry, where the describe answers RUNNABLE MYSQL_8_0, a primary, with backupConfiguration.enabled false, binaryLogEnabled false and storageAutoResize false - one cloudsql_recovery finding on shop, severity info, no next, titled Cloud SQL recovery settings off, detail one line each for automated backups off, point-in-time recovery off and storage auto-resize off'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked
