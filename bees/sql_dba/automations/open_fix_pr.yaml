@@ -10,7 +10,7 @@ summary: Ask the code agent to find the code behind repeating deadlocks, a regre
 slug: sql_dba__open_fix_pr
 name: "Open a database fix pull request"
 description: "Gives the code agent one database's repeating deadlock patterns, regressed queries or lock waits and what the SQL DBA task agent read about them, lets it find the code that runs them in one repository and choose the smallest safe fix, and opens one pull request, or answers why nothing should change."
-version: 1.1.0
+version: 1.1.1
 definition:
   version: "v1"
   inputs:
