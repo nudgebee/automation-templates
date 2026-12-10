@@ -80,6 +80,11 @@ What changed since v0.4:
   foreign key's columns. They replace v0.1's `hygiene_duplicate_index`, `hygiene_unused_index` and
   `hygiene_missing_index`: the first hygiene report after the upgrade shows those cleared and the
   new ones as new, once.
+- **Connections, every engine** (`hygiene_connections`, daily hygiene, 0.9.0): how full the
+  connection limit is at sweep time, worked out by the query: PostgreSQL client connections against
+  `max_connections` less the kept slots, MySQL `Threads_connected` against `max_connections`, SQL
+  Server user sessions against `user connections` (once per server; nothing to judge when no limit
+  is set). Warning at 80%, critical at 95%.
 - **Usual-range readings:** connections per database every six hours (every engine), and each SQL
   Server database's CPU and query waits over the last 24 hours (Query Store). They are levels, not
   running totals, so a missed sweep doesn't look like a spike. No finding opens on them yet: the
@@ -123,7 +128,7 @@ What changed since v0.4:
   days and the statements can't be read (PostgreSQL and MySQL; on SQL Server, where
   `system_health` runs by default, a run that can't read it is `partial` and says why), and when
   a sweep finds a session blocked for 30s or more twice in 7 days. Live blocking alerts are the product's alert path, not the task agent's.
-- **Performance sweep, daily, SQL Server** (`skills/performance-sqlserver`, from Query Store and
+- **Performance sweep, daily.** SQL Server (`skills/performance-sqlserver`, from Query Store and
   `sys.dm_os_wait_stats`):
   - **waits** per server: the wait types with at least 1% of the server's wait time, as a
     counter per wait type, for the dashboard. No "waits above usual" finding yet: a counter's day
@@ -141,7 +146,11 @@ What changed since v0.4:
     person, never run),
     and where the code is. At most one new note per database and three per run, so a first run on
     a busy server stays in budget; the rest follow on later days;
-  - PostgreSQL and MySQL: not yet.
+  - PostgreSQL and MySQL (`skills/performance-postgres`, `skills/performance-mysql`, 0.9.0): the
+    ten statements that took the most time since their statistics start (`pg_stat_statements`;
+    `performance_schema` statement digests), as one info finding per database. The text is the
+    engine's normalized form, with no values. No regression finding yet: it needs the platform to
+    turn a counter's growth into a rate between sweeps.
 - **Report channel:** a sweep posts only new, worse and cleared findings. Nothing changed, no post.
 - **Database health dashboard** (`dashboards/database_health.yaml`): open and critical findings,
   objects to fix, checks not run, findings per day; deadlocks this week, per day by database and
@@ -156,7 +165,7 @@ idle day.
 
 **Later:** findings when connections, CPU or waits go far above their usual range (needs a
 floor on the platform's baseline rule), index advice on MySQL, plans for PostgreSQL index advice,
-and the performance sweep on PostgreSQL and MySQL.
+and regressions on PostgreSQL and MySQL.
 
 ## Setup
 - **One SQL integration per database,** named after it. On RDS and Cloud SQL, use the instance

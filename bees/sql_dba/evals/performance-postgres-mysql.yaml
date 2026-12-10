@@ -1,0 +1,4 @@
+name: Performance sweep where databases lists only a PostgreSQL 16 entry with pg_stat_statements (stats_reset 3 days ago) and a MySQL 8 entry with the statements_digest consumer on, and the plan holds one deadlock ask - preflight on both, then one perf_top_sql info finding per database whose detail lists at most ten statements with calls, total ms, mean ms and percent of total, the text cut to 200 characters with no literal values, and the title naming the time the statistics start from; on MySQL a statement the query marks reads_far_more is said to read far more rows than it returns; no regression finding, no notes, no metrics, no SQL Server query, and the plan returned as given
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

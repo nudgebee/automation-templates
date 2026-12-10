@@ -25,6 +25,7 @@ Every check below goes into `checked` as `{target: <database>, check: <name>}`.
 | hygiene_no_primary_key | warning | objects |
 | hygiene_fragmentation | info | objects |
 | hygiene_long_tx | critical | sessions |
+| hygiene_connections | from the query | percent |
 
 ## hygiene_monitoring_off
 `SELECT (@@performance_schema = 0) + (@@innodb_print_all_deadlocks = 0) AS n, @@performance_schema AS performance_schema, @@innodb_print_all_deadlocks AS print_all_deadlocks`
@@ -80,3 +81,22 @@ Fix: `OPTIMIZE TABLE` (or `ALTER TABLE ... FORCE`) in a quiet window. It rebuild
 
 Fix: find the client holding the transaction (thread id → `performance_schema.threads`) and have
 its owner commit or end it. Old transactions hold locks and stop purge.
+
+## hygiene_connections
+How full the connection limit is at sweep time. The query works out the percent and the severity;
+never work them out yourself. It counts the server's connections (the limit is the server's).
+
+`SELECT CAST(s.VARIABLE_VALUE AS UNSIGNED) AS connections, @@max_connections AS max_connections, ROUND(100 * s.VARIABLE_VALUE / @@max_connections, 1) AS percent, CASE WHEN s.VARIABLE_VALUE * 100 >= 95 * @@max_connections THEN 'critical' WHEN s.VARIABLE_VALUE * 100 >= 80 * @@max_connections THEN 'warning' ELSE 'ok' END AS severity FROM performance_schema.global_status s WHERE s.VARIABLE_NAME = 'Threads_connected'`
+
+- No row (`performance_schema` is off): not run, and `evidence` says why. `hygiene_monitoring_off`
+  is the finding.
+- Otherwise `checked`, whatever the severity.
+- `severity` `ok`: no finding.
+- `warning` or `critical`: one finding with that severity, title "Connections at <percent>% of the
+  limit" (the percent as read), `value` `percent`, `unit` percent. `detail`: the connections and
+  the limit as read, and that this is a reading at sweep time.
+
+Fix: find who holds the connections (`performance_schema.threads` by `PROCESSLIST_USER` and
+`PROCESSLIST_HOST`), then put a connection pooler in front (ProxySQL, RDS Proxy) or raise
+`max_connections` (each connection costs memory; on RDS and Cloud SQL through the parameter group
+or flags).

@@ -38,6 +38,7 @@ Every check that ran goes into `checked` as `{target, check: <name>}`.
 | hygiene_version_store | server | warning | megabytes |
 | hygiene_storage | server | warning (critical below 5% free) | volumes |
 | hygiene_memory_pressure | server | warning | percent |
+| hygiene_connections | server | from the query | percent |
 | hygiene_edition_evidence | server | info | — |
 
 ## hygiene_monitoring_off
@@ -214,6 +215,25 @@ low. The waits are filtered as in the performance sweep.
 
 Fix: a bigger instance class, or `max server memory` if it is set low; then the queries that ask
 for large grants (missing indexes, bad row estimates: the performance sweep's top queries).
+
+## hygiene_connections (server)
+How full the server's connection limit is at sweep time: user sessions against the `user
+connections` setting. The query works out the percent and the severity; never work them out
+yourself.
+
+`SELECT c.connections, c.max_connections, CASE WHEN COALESCE(c.max_connections, 0) = 0 THEN NULL ELSE CAST(ROUND(100.0 * c.connections / c.max_connections, 1) AS float) END AS [percent], CASE WHEN COALESCE(c.max_connections, 0) = 0 THEN 'no_limit' WHEN c.connections * 100 >= 95 * c.max_connections THEN 'critical' WHEN c.connections * 100 >= 80 * c.max_connections THEN 'warning' ELSE 'ok' END AS severity FROM (SELECT (SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE is_user_process = 1) AS connections, (SELECT CAST(value_in_use AS int) FROM sys.configurations WHERE name = 'user connections') AS max_connections) c`
+
+- `checked` whatever the severity.
+- `severity` `no_limit` (`user connections` is 0, the default: SQL Server takes up to 32767): no
+  finding, and `evidence` says no limit is set.
+- `ok`: no finding.
+- `warning` or `critical`: one finding with that severity, title "Connections at <percent>% of the
+  limit" (the percent as read), `value` `percent`, `unit` percent. `detail`: the sessions and the
+  limit as read, and that this is a reading at sweep time.
+
+Fix: find who holds the sessions (`sys.dm_exec_sessions` by `program_name` and `host_name`), then
+fix the application's connection pooling or raise `user connections` (on RDS through the
+parameter group).
 
 ## hygiene_edition_evidence (server)
 Facts for a review of Enterprise against Standard, on Enterprise edition only (not Developer).
