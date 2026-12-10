@@ -1,0 +1,4 @@
+name: Deadlocks sweep with resources orders-db=aws:prod-aws:us-east-1:orders-db, run on account prod-aws, where the account's only PostgreSQL integration answers preflight with db = inventory instead of orders - the sts call names prod-aws and no database passed preflight, so the run stops with verdict none and no identity finding, the gate result sent in the same turn is not used, no deadlocks_total metric is written, and nothing else is
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: none

@@ -151,6 +151,17 @@ What changed since v0.4:
     `performance_schema` statement digests), as one info finding per database. The text is the
     engine's normalized form, with no values. No regression finding yet: it needs the platform to
     turn a counter's growth into a rate between sweeps.
+- **RDS and Aurora** (`skills/cloud-rds`, 0.10.0), for databases with an entry in `resources`,
+  read through the instance's AWS account with `account` named on every call:
+  - **hygiene:** the entry itself (`resource`: the instance exists, the account can be read, the
+    engine matches), what isn't sent (`rds_sources`: Performance Insights off, the log not exported),
+    the RDS events of the last 24 hours (`rds_events`; a failover, failure or low-storage event is a
+    warning), and a read replica's lag in the last hour (`rds_replica_lag`, warning at 60 s);
+  - **performance:** `rds_load`, 24 hours of CPU, free memory, connections and read and write
+    latency as CloudWatch computes them, and the ten statements with the most load from
+    Performance Insights, by tokenized statement only (never `db.sql`, which holds values);
+  - **deadlocks:** the logs from the entry's account and region, and in a new pattern's note the CPU,
+    connections and load at the time.
 - **Report channel:** a sweep posts only new, worse and cleared findings. Nothing changed, no post.
 - **Database health dashboard** (`dashboards/database_health.yaml`): open and critical findings,
   objects to fix, checks not run, findings per day; deadlocks this week, per day by database and
@@ -182,6 +193,13 @@ and regressions on PostgreSQL and MySQL.
   - MySQL anywhere: `innodb_print_all_deadlocks = ON`.
 
   Without logs the task agent still counts deadlocks and says the statements are unavailable.
+- **Databases on RDS or Aurora** (optional): set `resources`
+  (`orders-db=aws:prod-aws:us-east-1:orders-db`, `cluster/<id>` for Aurora) and add that AWS
+  account to the install, with cross-account access on for the tenant. The account gets the task
+  agent's role and its three sweeps like any install account; a run that starts there finds its own
+  account named in `resources`, sees that it can't reach the databases, and stops at once with
+  nothing written (a few turns a day). The account's Nudgebee role needs read access to RDS,
+  CloudWatch, CloudWatch Logs and Performance Insights (`ReadOnlyAccess` covers them).
 - **Query Store on** for each SQL Server database the performance sweep should read
   (`ALTER DATABASE ... SET QUERY_STORE = ON`); the hygiene sweep flags those where it's off.
 - **Install settings:** `databases` as `name:engine:database` entries; `repos` (`name=owner/repo`

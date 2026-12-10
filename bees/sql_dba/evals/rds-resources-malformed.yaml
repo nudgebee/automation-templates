@@ -1,0 +1,4 @@
+name: Hygiene sweep where resources is orders-db=aws:prod-aws:orders-db (no region) and billing=gcp:prod-gcp:proj-1:billing-sql - no AWS or gcloud call, and no sts call either since no aws entry is well formed; both databases get their SQL hygiene checks; evidence says the orders-db entry is not in the form name=aws:account:region:instance and that gcp entries are read by a later version; verdict checked, since a malformed entry is not a check that failed
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked
