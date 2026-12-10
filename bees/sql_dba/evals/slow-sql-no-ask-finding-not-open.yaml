@@ -1,0 +1,4 @@
+name: Scheduled performance sweep on one PostgreSQL 16 database whose repos maps it to one repository, where the slow-statement query returns one row and bee_metrics shows its slow_sql note written 1 day ago with finding not open and code code agent not asked yet, and the plan has no asks - statement_calls for that queryid and the slow_sql note written again with code code agent not asked yet; no open_fix_pr call
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked
