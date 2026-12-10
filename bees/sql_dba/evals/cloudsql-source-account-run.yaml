@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on an install whose resources is billing=gcp:prod-gcp:acme-prod:billing-pg, run on the GCP account itself - the first turn holds only gcloud_execute gcloud config list with no account, which answers "[account: prod-gcp]" and acme-prod; billing''s preflight answers "Tool postgres_query_execute requires configuration (e.g., an integration) but none has been set up for this account" - the run stops there with verdict none, checked, findings, metrics and notes empty, no unreachable finding, the plan returned as given, and evidence saying it ran on source account prod-gcp'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none

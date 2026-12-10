@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources billing=gcp:prod: gcp:acme-prod:billing-pg (an account name holding a colon, so five parts) - the entry is malformed: no gcloud call at all (not even the guard), evidence says the entry is not in the form name=gcp:account:project:instance and that the account must be renamed; billing still gets its SQL hygiene checks; verdict checked'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

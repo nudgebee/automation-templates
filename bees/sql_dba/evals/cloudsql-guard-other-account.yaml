@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources billing=gcp:prod-gcp:acme-prod:billing-pg, run on a GCP account named ops-gcp - gcloud config list with no account answers "[account: ops-gcp]" and ops-project, an account no entry names, so the run goes on as a normal sweep: preflight, hygiene, then cloud-sql''s reads with account prod-gcp; no source-account stop'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

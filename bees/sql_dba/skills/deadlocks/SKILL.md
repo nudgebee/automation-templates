@@ -78,6 +78,10 @@ as read (who waits on whom, the lock, both statements, the wait). A blocker that
 transaction` or sleeping points at a client that holds a transaction open: the fix is there.
 
 ## 3. Deadlock patterns
+Log lines and errors go into notes and `evidence` without IP addresses, host names or
+service-account emails (PostgreSQL's `host=`, MySQL's client address after the query id): write
+`<ip>`, `<host>`, `<service account>` in their place.
+
 ### The signature (the `subject`)
 For each process in one deadlock, write `<kind> <table>`:
 - **kind:** the statement's first keyword, lowercase: `select`, `insert`, `update`, `delete`,
@@ -144,12 +148,17 @@ every process, its lock and its statement (`Process 123: INSERT INTO ...`), then
 `STATEMENT`. Read the `DETAIL` lines: one per deadlock, with both statements. Keep only lines of
 the entry's database when the line shows it (`db=<database>`, or `user@<database>` on RDS).
 
-Find where the database runs once per run, only when a counter moved, with
+Only when a counter moved. A database with an `aws:` or `gcp:` entry in `resources` uses that
+entry's source (Which source, under MySQL below: RDS through cloud-rds, Cloud SQL through
+cloud-sql, after the entry check). Otherwise find where the database runs once per run, with
 `SELECT (SELECT count(*) FROM pg_settings WHERE name LIKE 'rds.%') AS rds, (SELECT count(*) FROM pg_settings WHERE name LIKE 'cloudsql.%') AS cloudsql`,
 then use that source. One try each; at most two sources per database.
-- **Cloud SQL** (`gcloud_execute`, `account` = the account's GCP connection; add `--project`
-  when the instance is in another project):
-  `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id=~":<instance>$" AND textPayload:"blocked by process" AND timestamp>="<since>" AND timestamp<"<until>"' --order=asc --limit=200 --format="value(timestamp,textPayload)"`
+- **Cloud SQL** (`gcloud_execute`):
+  - with a `gcp:` entry, `account` = the entry's `<account>`:
+    `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id="<project>:<instance>" AND textPayload:"blocked by process" AND timestamp>="<since>" AND timestamp<"<until>"' --project <project> --order=asc --limit=200 --format="value(timestamp,textPayload)"`
+  - without one, `account` = the account's GCP connection (add `--project` when the instance is in
+    another project):
+    `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id=~":<instance>$" AND textPayload:"blocked by process" AND timestamp>="<since>" AND timestamp<"<until>"' --order=asc --limit=200 --format="value(timestamp,textPayload)"`
   The `CONTEXT` line of one deadlock, for a new subject's note: the same filter with
   `textPayload:"CONTEXT:" AND textPayload:"[<pid>]"` and that second as the window.
 - **RDS** (`aws_execute`; the times in epoch milliseconds):
@@ -160,19 +169,24 @@ then use that source. One try each; at most two sources per database.
 - **Anywhere else** (`logs_execute_v2`): the database's own log lines containing
   `blocked by process` in the window, where the account's log store collects them.
 
-`instance` is the entry's name (the instance identifier, per the `databases` setting).
+`<instance>` is the `gcp:` or `aws:` entry's instance id; without an entry, the entry's name
+(the instance identifier, per the `databases` setting).
 
 ### MySQL: the error log
 With `innodb_print_all_deadlocks = ON`, every deadlock goes to the error log as
 `Transactions deadlock detected, dumping detailed information`, then each transaction's
 statement, the locks it holds and the lock it waits for.
 - **RDS:** `aws_execute` `aws logs filter-log-events --log-group-name /aws/rds/instance/<instance>/error --start-time <since_ms> --end-time <until_ms> --filter-pattern '"deadlock detected"' --max-items 200`, then that second of the same stream.
-- **Cloud SQL:** `gcloud_execute` `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id=~":<instance>$" AND logName:"mysql.err" AND textPayload:"deadlock" AND timestamp>="<since>" AND timestamp<"<until>"' --order=asc --limit=200 --format="value(timestamp,textPayload)"`
+- **Cloud SQL:** `gcloud_execute`, `account` as for PostgreSQL:
+  `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id="<project>:<instance>" AND logName:"mysql.err" AND textPayload:"deadlock" AND timestamp>="<since>" AND timestamp<"<until>"' --project <project> --order=asc --limit=200 --format="value(timestamp,textPayload)"`
+  with a `gcp:` entry; without one, `database_id=~":<instance>$"` and no `--project`, as for
+  PostgreSQL.
 - **Anywhere else:** `logs_execute_v2`, the same text.
 
 Which source: a database with an `aws:` entry in `resources` → RDS, with the entry's `account`,
 `--region` and instance (cloud-rds, after its entry check; Aurora's log groups are
-`/aws/rds/cluster/<cluster id>/...`). Otherwise the account's type (`nudgebee_accounts_list`, once
+`/aws/rds/cluster/<cluster id>/...`). A `gcp:` entry → Cloud SQL, with the entry's `account`,
+`<project>` and instance (cloud-sql, after its entry check). Otherwise the account's type (`nudgebee_accounts_list`, once
 per run): AWS → RDS, GCP → Cloud SQL, otherwise `logs_execute_v2`.
 
 No log: `SHOW ENGINE INNODB STATUS`, section `LATEST DETECTED DEADLOCK` (one deadlock only, its
@@ -188,8 +202,8 @@ answered (log export off, no logs tool works for the account, or the engine buff
   deadlock from `SHOW ENGINE INNODB STATUS`); `fix` is how to get them:
   - **RDS:** turn on log export for the instance (`postgresql` log, or `error` log for MySQL), and
     on MySQL set `innodb_print_all_deadlocks = 1` in the parameter group;
-  - **Cloud SQL:** the logs are in Cloud Logging already; give the account's GCP connection
-    `roles/logging.viewer`. MySQL also needs the `innodb_print_all_deadlocks` flag on;
+  - **Cloud SQL:** the logs are in Cloud Logging already; give the `gcp:` entry's GCP account
+    (without an entry, the account's GCP connection) `roles/logging.viewer`. MySQL also needs the `innodb_print_all_deadlocks` flag on;
   - **Self-managed:** ship the database's logs to the account's log store. PostgreSQL logs
     deadlocks by default; `log_lock_waits = on` adds the waits.
 

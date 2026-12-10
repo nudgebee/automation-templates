@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources shop=gcp:prod-gcp:acme-prod:shop-mysql, where shop''s preflight fails with a connection error and the one describe sent for it answers state STOPPED - shop gets only its unreachable finding, whose detail adds the line Cloud SQL instance state: STOPPED; no cloudsql_* finding, no checked entry for shop, no operations list call; verdict partial'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: partial
