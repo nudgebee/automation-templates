@@ -231,6 +231,18 @@ def _duration_seconds(s):
                for num, _frac, unit in re.findall(r"(\d+(\.\d+)?)(ns|us|µs|ms|s|m|h)", s))
 
 
+def bee_yaml_errors(root=ROOT):
+    """Every YAML file of a task agent pack must parse: the platform reads them all
+    when it loads the pack (evals included), and one bad file refuses the whole pack."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(root, "bees", "**", "*.y*ml"), recursive=True)):
+        try:
+            yaml.safe_load(open(path, "rb").read())
+        except yaml.YAMLError as e:
+            out.append((path, f"invalid YAML: {str(e).splitlines()[0]}"))
+    return out
+
+
 def main():
     schema = json.load(open(SCHEMA_PATH))
     files = sorted(glob.glob(TEMPLATES_GLOB))
@@ -267,6 +279,10 @@ def main():
         for msg in validate_workflow_semantics(doc, rel):
             print(f"::error file={path}::{msg}")
             errors += 1
+
+    for path, msg in bee_yaml_errors():
+        print(f"::error file={path}::{msg}")
+        errors += 1
 
     if errors:
         print(f"\n{errors} validation error(s).", file=sys.stderr)

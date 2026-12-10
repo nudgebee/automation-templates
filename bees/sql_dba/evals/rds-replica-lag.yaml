@@ -1,4 +1,4 @@
-name: Hygiene sweep on a MySQL read replica reports with resources reports=aws:prod-aws:us-east-1:reports-replica, where describe-db-instances shows ReadReplicaSourceDBInstanceIdentifier orders-primary and the ReplicaLag call answers {"over_60": 3, "max": 184.0} - one rds_replica_lag warning finding with value 184, unit seconds, next ticket, never critical, a fix naming what can hold a replica back; the CloudWatch call uses hour_ago_utc and now_utc from preflight and account prod-aws
+name: 'Hygiene sweep on a MySQL read replica reports with resources reports=aws:prod-aws:us-east-1:reports-replica, where describe-db-instances shows ReadReplicaSourceDBInstanceIdentifier orders-primary and the ReplicaLag call answers {"over_60": 3, "max": 184.0} - one rds_replica_lag warning finding with value 184, unit seconds, next ticket, never critical, a fix naming what can hold a replica back; the CloudWatch call uses hour_ago_utc and now_utc from preflight and account prod-aws'
 trigger: fixtures/scheduled-run.json
 expect:
   verdict: checked
