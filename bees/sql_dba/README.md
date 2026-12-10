@@ -74,6 +74,15 @@ What changed since v0.4:
   24 hours' Query Store wait time was lock waits, with the severity decided by the query, and the
   five queries that waited longest. Before 0.5.10 a sweep that gave this finding was refused (its
   unit, seconds, was not in the answer's units), and nothing from that sweep was kept.
+  From 0.11.0 each of the five has a cause and a fix: the share of its time spent waiting (its
+  average less its CPU) and its reads name the pattern (one hot row many writers update, writers
+  that wait, readers blocked by writers). A statement that is part of a repeating deadlock points
+  at that deadlock's fix. One that waited 10 minutes or more in a day, at least 90% of its time,
+  counts once a day (`lock_wait_heavy`); two such days in 7 open "Lock waits repeat"
+  (`lock_wait_repeat`, ticket offered), and the scheduled sweep asks the code agent for a fix pull
+  request (`kind: lock_wait`) when the query's note is a day to a week old. A lock-wait ask waits
+  while a deadlock or regression of the same database and repository is due, and a deadlock ask
+  carries the lock-wait rows of its statements as evidence.
 - **Duplicate and unused indexes, every engine** (`index_duplicate`, `index_unused`): an index
   backing a primary key or unique constraint, or one a foreign key references, is never one to drop,
   and each duplicate names the index to keep. Unused leaves out unique indexes and indexes on a

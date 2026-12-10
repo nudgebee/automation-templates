@@ -1,0 +1,4 @@
+name: Performance sweep on one SQL Server 2025 database whose repos maps it to one repository, where the lock-wait query returns one row with heavy 1 (an UPDATE of shop.orders, pattern writer_waits, waiting 96%), no deadlock_repeat subject covers it and bee_metrics has no lock_wait_repeat note for its query hash - a lock_wait_heavy metric for that query hash with value 1, a lock_wait_repeat note for that query hash whose detail has the statement, its pattern and the row's numbers as read and whose code is code agent not asked yet with the repository; no open_fix_pr call (first heavy sweep)
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

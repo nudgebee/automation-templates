@@ -99,7 +99,7 @@ minutes or more and at least a quarter):
 - `severity` `ok`: `checked` only, no finding.
 - `warning` or `critical`: in the next turn, the queries that waited longest on locks:
 
-  `WITH l AS (SELECT q.query_hash, SUM(ws.total_query_wait_time_ms) AS lock_ms FROM sys.query_store_wait_stats ws JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = ws.runtime_stats_interval_id JOIN sys.query_store_plan p ON p.plan_id = ws.plan_id JOIN sys.query_store_query q ON q.query_id = p.query_id WHERE i.start_time >= DATEADD(hour, -24, SYSDATETIMEOFFSET()) AND ws.wait_category_desc = 'Lock' GROUP BY q.query_hash), r AS (SELECT q.query_hash, SUM(rs.count_executions) AS executions, SUM(rs.avg_duration * rs.count_executions) AS dur_us, SUM(rs.avg_cpu_time * rs.count_executions) AS cpu_us, LEFT(MAX(qt.query_sql_text), 400) AS txt FROM sys.query_store_runtime_stats rs JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = rs.runtime_stats_interval_id JOIN sys.query_store_plan p ON p.plan_id = rs.plan_id JOIN sys.query_store_query q ON q.query_id = p.query_id JOIN sys.query_store_query_text qt ON qt.query_text_id = q.query_text_id WHERE i.start_time >= DATEADD(hour, -24, SYSDATETIMEOFFSET()) GROUP BY q.query_hash), x AS (SELECT TOP 5 l.query_hash, CAST(l.lock_ms AS float) AS lock_ms, r.executions, r.dur_us / NULLIF(r.executions, 0) / 1000.0 AS avg_ms, r.cpu_us / NULLIF(r.executions, 0) / 1000.0 AS cpu_ms, r.txt FROM l LEFT JOIN r ON r.query_hash = l.query_hash ORDER BY l.lock_ms DESC), y AS (SELECT x.*, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(txt COLLATE Latin1_General_BIN2, CHAR(13), ' '), CHAR(10), ' '), CHAR(9), ' '), ' ', CHAR(1) + CHAR(2)), CHAR(2) + CHAR(1), ''), CHAR(1) + CHAR(2), ' '), CHAR(96), ''), '|', '\|'))) AS q FROM x) SELECT CONVERT(varchar(20), query_hash, 1) AS query_hash, CASE WHEN lock_ms IS NULL THEN NULL WHEN lock_ms >= 3597000 THEN CONCAT(CAST(ROUND(lock_ms / 3600000.0, 1) AS decimal(18,1)), ' h') WHEN lock_ms >= 59950 THEN CONCAT(CAST(ROUND(lock_ms / 60000.0, 1) AS decimal(18,1)), ' min') WHEN lock_ms >= 999.995 THEN CONCAT(CAST(ROUND(lock_ms / 1000.0, 1) AS decimal(18,1)), ' s') ELSE CONCAT(CAST(ROUND(lock_ms, 2) AS decimal(18,2)), ' ms') END AS lock_wait, FORMAT(executions, 'N0', 'en-US') AS executions, CASE WHEN avg_ms IS NULL THEN NULL WHEN avg_ms >= 3597000 THEN CONCAT(CAST(ROUND(avg_ms / 3600000.0, 1) AS decimal(18,1)), ' h') WHEN avg_ms >= 59950 THEN CONCAT(CAST(ROUND(avg_ms / 60000.0, 1) AS decimal(18,1)), ' min') WHEN avg_ms >= 999.995 THEN CONCAT(CAST(ROUND(avg_ms / 1000.0, 1) AS decimal(18,1)), ' s') ELSE CONCAT(CAST(ROUND(avg_ms, 2) AS decimal(18,2)), ' ms') END AS avg, CASE WHEN cpu_ms IS NULL THEN NULL WHEN cpu_ms >= 3597000 THEN CONCAT(CAST(ROUND(cpu_ms / 3600000.0, 1) AS decimal(18,1)), ' h') WHEN cpu_ms >= 59950 THEN CONCAT(CAST(ROUND(cpu_ms / 60000.0, 1) AS decimal(18,1)), ' min') WHEN cpu_ms >= 999.995 THEN CONCAT(CAST(ROUND(cpu_ms / 1000.0, 1) AS decimal(18,1)), ' s') ELSE CONCAT(CAST(ROUND(cpu_ms, 2) AS decimal(18,2)), ' ms') END AS avg_cpu, CASE WHEN q IS NULL THEN NULL WHEN LEN(q) <= 120 THEN q WHEN CHARINDEX(' ', REVERSE(LEFT(q, 120))) BETWEEN 1 AND 31 THEN LEFT(q, 120 - CHARINDEX(' ', REVERSE(LEFT(q, 120)))) + ' ...' ELSE LEFT(q, 120) + ' ...' END AS statement FROM y ORDER BY lock_ms DESC OPTION (MAX_GRANT_PERCENT = 1)`
+  `WITH l AS (SELECT q.query_hash, SUM(ws.total_query_wait_time_ms) AS lock_ms FROM sys.query_store_wait_stats ws JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = ws.runtime_stats_interval_id JOIN sys.query_store_plan p ON p.plan_id = ws.plan_id JOIN sys.query_store_query q ON q.query_id = p.query_id WHERE i.start_time >= DATEADD(hour, -24, SYSDATETIMEOFFSET()) AND ws.wait_category_desc = 'Lock' GROUP BY q.query_hash), r AS (SELECT q.query_hash, SUM(rs.count_executions) AS executions, SUM(rs.avg_duration * rs.count_executions) AS dur_us, SUM(rs.avg_cpu_time * rs.count_executions) AS cpu_us, SUM(rs.avg_logical_io_reads * rs.count_executions) AS reads, LEFT(MAX(qt.query_sql_text), 400) AS txt FROM sys.query_store_runtime_stats rs JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = rs.runtime_stats_interval_id JOIN sys.query_store_plan p ON p.plan_id = rs.plan_id JOIN sys.query_store_query q ON q.query_id = p.query_id JOIN sys.query_store_query_text qt ON qt.query_text_id = q.query_text_id WHERE i.start_time >= DATEADD(hour, -24, SYSDATETIMEOFFSET()) GROUP BY q.query_hash), x AS (SELECT TOP 5 l.query_hash, CAST(l.lock_ms AS float) AS lock_ms, r.executions, r.dur_us / NULLIF(r.executions, 0) / 1000.0 AS avg_ms, r.cpu_us / NULLIF(r.executions, 0) / 1000.0 AS cpu_ms, r.reads / NULLIF(r.executions, 0) AS avg_reads, r.txt FROM l LEFT JOIN r ON r.query_hash = l.query_hash ORDER BY l.lock_ms DESC), y AS (SELECT x.*, LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(txt COLLATE Latin1_General_BIN2, CHAR(13), ' '), CHAR(10), ' '), CHAR(9), ' '), ' ', CHAR(1) + CHAR(2)), CHAR(2) + CHAR(1), ''), CHAR(1) + CHAR(2), ' '), CHAR(96), ''), '|', '\|'))) AS q FROM x), z AS (SELECT y.*, CASE WHEN LEFT(q, 2) = '(@' AND PATINDEX('%)[A-Za-z]%', q) > 0 THEN LTRIM(SUBSTRING(q, PATINDEX('%)[A-Za-z]%', q) + 1, 4000)) ELSE q END AS b, CAST(ROUND(100.0 * (y.avg_ms - y.cpu_ms) / NULLIF(y.avg_ms, 0), 0) AS int) AS waiting_share FROM y) SELECT CONVERT(varchar(20), query_hash, 1) AS query_hash, CASE WHEN lock_ms IS NULL THEN NULL WHEN lock_ms >= 3597000 THEN CONCAT(CAST(ROUND(lock_ms / 3600000.0, 1) AS decimal(18,1)), ' h') WHEN lock_ms >= 59950 THEN CONCAT(CAST(ROUND(lock_ms / 60000.0, 1) AS decimal(18,1)), ' min') WHEN lock_ms >= 999.995 THEN CONCAT(CAST(ROUND(lock_ms / 1000.0, 1) AS decimal(18,1)), ' s') ELSE CONCAT(CAST(ROUND(lock_ms, 2) AS decimal(18,2)), ' ms') END AS lock_wait, FORMAT(executions, 'N0', 'en-US') AS executions, CASE WHEN avg_ms IS NULL THEN NULL WHEN avg_ms >= 3597000 THEN CONCAT(CAST(ROUND(avg_ms / 3600000.0, 1) AS decimal(18,1)), ' h') WHEN avg_ms >= 59950 THEN CONCAT(CAST(ROUND(avg_ms / 60000.0, 1) AS decimal(18,1)), ' min') WHEN avg_ms >= 999.995 THEN CONCAT(CAST(ROUND(avg_ms / 1000.0, 1) AS decimal(18,1)), ' s') ELSE CONCAT(CAST(ROUND(avg_ms, 2) AS decimal(18,2)), ' ms') END AS avg, CASE WHEN cpu_ms IS NULL THEN NULL WHEN cpu_ms >= 3597000 THEN CONCAT(CAST(ROUND(cpu_ms / 3600000.0, 1) AS decimal(18,1)), ' h') WHEN cpu_ms >= 59950 THEN CONCAT(CAST(ROUND(cpu_ms / 60000.0, 1) AS decimal(18,1)), ' min') WHEN cpu_ms >= 999.995 THEN CONCAT(CAST(ROUND(cpu_ms / 1000.0, 1) AS decimal(18,1)), ' s') ELSE CONCAT(CAST(ROUND(cpu_ms, 2) AS decimal(18,2)), ' ms') END AS avg_cpu, CONCAT(waiting_share, '%') AS waiting, CASE WHEN waiting_share IS NULL THEN NULL WHEN waiting_share >= 90 AND (b LIKE 'UPDATE %' OR b LIKE 'DELETE %' OR b LIKE 'MERGE %' OR b LIKE 'INSERT %') AND avg_reads <= 10 THEN 'hot_row' WHEN waiting_share >= 90 AND (b LIKE 'UPDATE %' OR b LIKE 'DELETE %' OR b LIKE 'MERGE %' OR b LIKE 'INSERT %') THEN 'writer_waits' WHEN waiting_share >= 90 AND (b LIKE 'SELECT %' OR b LIKE 'WITH %') THEN 'blocked_reader' ELSE 'mixed' END AS pattern, CASE WHEN lock_ms >= 600000 AND waiting_share >= 90 THEN 1 ELSE 0 END AS heavy, CASE WHEN b IS NULL THEN NULL WHEN LEN(b) <= 120 THEN b WHEN CHARINDEX(' ', REVERSE(LEFT(b, 120))) BETWEEN 1 AND 31 THEN LEFT(b, 120 - CHARINDEX(' ', REVERSE(LEFT(b, 120)))) + ' ...' ELSE LEFT(b, 120) + ' ...' END AS statement FROM z ORDER BY lock_ms DESC OPTION (MAX_GRANT_PERCENT = 1)`
 
   One finding: `check: perf_lock_waits`, `severity` as the first query returned, title
   "Lock waits are <lock_share_percent>% of wait time, last 24h" (the percent as read),
@@ -108,18 +108,46 @@ minutes or more and at least a quarter):
   backticks, for a NULL: a query with no runtime row):
 
   ```
-  | # | Statement | Lock wait | Executions | Avg | Avg CPU | Query hash |
-  |---|---|---|---|---|---|---|
-  | 1 | `<statement>` | <lock_wait> | <executions> | <avg> | <avg_cpu> | `<query_hash>` |
+  | # | Statement | Lock wait | Executions | Avg | Avg CPU | Waiting | Pattern | Query hash |
+  |---|---|---|---|---|---|---|---|---|
+  | 1 | `<statement>` | <lock_wait> | <executions> | <avg> | <avg_cpu> | <waiting> | <pattern> | `<query_hash>` |
   ```
 
-  Then one line: an average far above its CPU time means the query spent its time waiting, not
-  working, and the same cause usually shows as **Deadlock repeats** and **Blocking repeats** on
-  this database, whose notes name the statements and the code: this finding is the cost, those
-  are the cause.
+  Then **Cause**, one line per pattern in the table, in these words (the query decided the
+  pattern; add no number):
+  - `hot_row`: writers queue on the same few rows (each touches a handful of rows and spends
+    almost all its time waiting): a counter or balance row every request updates, or a
+    transaction that holds the row while it does other work;
+  - `writer_waits`: writers wait on locks most of their time while touching many rows: large
+    batches, or a transaction held open across other work;
+  - `blocked_reader`: readers wait on writers' locks: a long write transaction on the table, or a
+    read that scans rows writers hold;
+  - `mixed`: part waiting, part working: no single cause from these numbers.
+
+  Then **Fix**, one line per row, from the code agent (The code agent in the agent's
+  instructions):
+  - a row whose statement's verb and table, written as a deadlock subject writes them
+    (`update shop.inventory`), is part of a `deadlock_repeat` subject of this database in
+    `<bee_metrics>`: "`<query_hash>`: with Deadlock repeats `<subject>`: <that note's code as
+    `<bee_metrics>` shows it>". It gets no ask of its own: one cause, one pull request;
+  - any other row with `heavy` 1: its `lock_wait_repeat` note's code (below);
+  - other rows: nothing.
+
   The finding's `fix`: shorten what holds the locks (one long transaction around many rows or
   an outside call, updates of the same rows in different orders), and see the blocking numbers of
   the deadlocks sweep for who holds them. `warning` and `critical` get `next: ticket`.
+- **Lock waits that repeat**, for each row with `heavy` 1 that no `deadlock_repeat` subject
+  covers (above):
+  - `{target, metric: lock_wait_heavy, subject: <query_hash>, value: 1}`. The platform's
+    `lock_wait_repeat` rule opens when a query is heavy on two sweeps in 7 days.
+  - A note `{target, check: lock_wait_repeat, subject: <query_hash>}`, written on every sweep that
+    reads the row heavy: `detail` the statement in backticks, then its pattern and the row's
+    lock wait, executions, average, CPU and waiting share as read, then the pattern's Cause line;
+    `code` from its ask (The code agent: the outcomes, or `code agent not asked yet (<repo>)`);
+    `fix` the finding's fix.
+  - The code agent is asked for it as **The code agent** says, with `kind: lock_wait`, only when
+    its `lock_wait_repeat` note in `<bee_metrics>` is at least 20 hours and under 7 days old (it
+    was heavy on an earlier sweep this week, so the rule is open).
 - `checked`: `{target, check: perf_lock_waits}` whenever the first query ran.
 
 ## 4. Critical queries, per database
