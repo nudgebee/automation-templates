@@ -52,8 +52,9 @@ entry, and the database stays "not checked". A call that fails, or a `RUNNABLE` 
 nothing.
 
 ## 2. Hygiene sweep
-After the entry check passed. The three checks below go into `checked` whenever their call
-answered (`cloudsql_maintenance` and `cloudsql_recovery` read the entry check's answer).
+Send `cloudsql_incidents`'s call in the same turn as the entry check; use its answer only when
+the entry check passed. The three checks below go into `checked` whenever their call answered
+(`cloudsql_maintenance` and `cloudsql_recovery` read the entry check's answer).
 
 ### `cloudsql_incidents`
 Failovers, HA auto restarts and failed backups since `incident_since_utc` (26 hours back: the
