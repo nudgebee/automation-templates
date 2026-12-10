@@ -127,9 +127,11 @@ minutes or more and at least a quarter):
   Then **Fix**, one line per row, from the code agent (The code agent in the agent's
   instructions):
   - a row whose statement's verb and table, written as a deadlock subject writes them
-    (`update shop.inventory`), is part of a `deadlock_repeat` subject of this database in
-    `<bee_metrics>`: "`<query_hash>`: with Deadlock repeats `<subject>`: <that note's code as
-    `<bee_metrics>` shows it>". It gets no ask of its own: one cause, one pull request;
+    (`update shop.inventory`), is part of a `deadlock_repeat` subject of this database whose note
+    in `<bee_metrics>` is under 7 days old: "`<query_hash>`: with Deadlock repeats `<subject>`:
+    <that note's code as `<bee_metrics>` shows it>". It gets no ask of its own: one cause, one pull
+    request. An older `deadlock_repeat` note covers nothing: that deadlock stopped repeating, and
+    the lock wait is read on its own;
   - any other row with `heavy` 1: its `lock_wait_repeat` note's code (below);
   - other rows: nothing.
 
