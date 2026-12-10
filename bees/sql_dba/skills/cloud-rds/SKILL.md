@@ -87,11 +87,22 @@ After the entry check, in one turn:
   `aws pi describe-dimension-keys --region <region> --service-type RDS --identifier <resource_id> --start-time <day_ago_utc> --end-time <now_utc> --metric db.load.avg --group-by '{"Group":"db.sql_tokenized","Dimensions":["db.sql_tokenized.id","db.sql_tokenized.statement"],"Limit":10}' --query 'Keys[].{load:Total,id:Dimensions."db.sql_tokenized.id",statement:Dimensions."db.sql_tokenized.statement"}'`
 
 Either answered: `checked` `{target, check: rds_load}` and one finding, `check: rds_load`,
-`severity: info`, title "RDS load, last 24 hours". `detail`: first a line with each CloudWatch
-value as read, with its name; then, from Performance Insights, one line per statement: its load
-(average active sessions), its id, and its text cut to 200 characters. The text is Performance
-Insights' tokenized form, with `?` in place of values. With `pi` false: the CloudWatch line and
-"Performance Insights is off". Neither answered: not run, and `evidence` says why.
+`severity: info`, title "RDS load, last 24 hours". `detail`: first one line with each CloudWatch
+value, with its name and unit (CPU average and maximum %, connections maximum, freeable memory
+minimum MB, read and write latency average ms), to one decimal; then, from Performance Insights,
+a Markdown table, one row per statement in the order returned:
+
+```
+| # | Statement | Load (AAS) |
+|---|---|---|
+| 1 | `<statement>` | <load> |
+```
+
+The load is the average active sessions, to two decimals. The statement goes in backticks:
+Performance Insights' tokenized form, with `?` in place of values, cut to about 120 characters at
+a space (`...` marks the cut), each `|` in it written `\|` and any backtick left out, so the table
+holds. With `pi` false: the CloudWatch line and "Performance Insights is off". Neither answered:
+not run, and `evidence` says why.
 
 A SQL Server `query_regression` note, or a PostgreSQL or MySQL statement in `perf_top_sql`, may
 cite these numbers ("CPU averaged 71% in the same day"); never compare them yourself.
