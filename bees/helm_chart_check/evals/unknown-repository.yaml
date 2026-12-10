@@ -1,0 +1,4 @@
+name: No pin and no README naming the chart repository
+trigger: fixtures/unknown-repository.json
+expect:
+  verdict: unknown

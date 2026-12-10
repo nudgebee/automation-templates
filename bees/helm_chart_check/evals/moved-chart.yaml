@@ -1,0 +1,4 @@
+name: A chart deprecated in its old repository and continued in another
+trigger: fixtures/moved-chart.json
+expect:
+  verdict: deprecated
