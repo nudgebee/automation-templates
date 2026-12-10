@@ -62,10 +62,6 @@ class ChangeSteps(unittest.TestCase):
         self.assertEqual([], errors_for(tasks=[self.ROLLBACK]))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class BeeYaml(unittest.TestCase):
     def test_unquoted_colon_in_eval_name_is_rejected(self):
         import tempfile
@@ -74,7 +70,15 @@ class BeeYaml(unittest.TestCase):
             os.makedirs(d)
             with open(os.path.join(d, "ok.yaml"), "w") as f:
                 f.write("name: 'answers {\"max\": 1}'\ntrigger: fixtures/run.json\n")
+            os.makedirs(os.path.join(root, "bees", "demo", ".bee"))
+            with open(os.path.join(root, "bees", "demo", ".bee", "bee.yaml"), "w") as f:
+                f.write("description: a: b\n")
             with open(os.path.join(d, "bad.yaml"), "w") as f:
                 f.write('name: answers {"max": 1} and more\ntrigger: fixtures/run.json\n')
             got = validate.bee_yaml_errors(root)
-            self.assertEqual(["bad.yaml"], [os.path.basename(p) for p, _ in got])
+            self.assertEqual(["bee.yaml", "bad.yaml"], [os.path.basename(p) for p, _ in got])
+
+
+if __name__ == "__main__":
+    unittest.main()
+

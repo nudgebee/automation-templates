@@ -235,7 +235,10 @@ def bee_yaml_errors(root=ROOT):
     """Every YAML file of a task agent pack must parse: the platform reads them all
     when it loads the pack (evals included), and one bad file refuses the whole pack."""
     out = []
-    for path in sorted(glob.glob(os.path.join(root, "bees", "**", "*.y*ml"), recursive=True)):
+    paths = []
+    for d, _, names in os.walk(os.path.join(root, "bees")):  # os.walk enters .bee/, glob does not
+        paths += [os.path.join(d, n) for n in names if n.endswith((".yaml", ".yml"))]
+    for path in sorted(paths):
         try:
             yaml.safe_load(open(path, "rb").read())
         except yaml.YAMLError as e:

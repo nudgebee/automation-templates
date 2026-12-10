@@ -197,7 +197,8 @@ database on it.
   `aws_execute` `aws rds describe-db-instances --db-instance-identifier <label> --query 'DBInstances[0].{AllocatedGB:AllocatedStorage,MaxAllocatedGB:MaxAllocatedStorage}'`
   (the label is the instance identifier, as Setup says). When one of the label's databases has an
   `aws:` entry in `resources`, use its instance in place of the label, its `account`, and
-  `--region <region>`; otherwise the install's own account, as before. `MaxAllocatedGB` above `AllocatedGB`
+  `--region <region>`, and skip this read when that entry failed cloud-rds's entry check;
+  otherwise the install's own account, as before. `MaxAllocatedGB` above `AllocatedGB`
   means RDS grows the volume by itself up to it: say so in `detail`; the finding stays. If the
   call fails, leave it out.
 

@@ -30,7 +30,9 @@ Every sweep that reads the instance starts here; the hygiene sweep always runs i
 
 It passes when the call answers and the engine matches the entry's: `postgres` with `postgres` or
 `aurora-postgresql`; `mysql` with `mysql`, `mariadb` or `aurora-mysql`; `mssql` with an engine that
-starts with `sqlserver`.
+starts with `sqlserver`. (`aurora` alone is Aurora MySQL 5.6: it matches `mysql`.) An Aurora
+cluster with no writer (a failover in progress): its cloud reads are not run this sweep, no
+finding, and `evidence` says so.
 
 In the hygiene sweep: `checked` `{target, check: resource}`. When it fails, one finding,
 `check: resource`, `severity: warning`, no `next` (the install's to fix, like preflight's), with:
@@ -77,7 +79,7 @@ Only when `replica_of` is set (a read replica):
 ## 3. Performance sweep: `rds_load`
 After the entry check, in one turn:
 - CloudWatch, the last 24 hours, worked out by CloudWatch:
-  `aws cloudwatch get-metric-data --region <region> --start-time <day_ago_utc> --end-time <now_utc> --metric-data-queries '[{"Id":"c","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"CPUUtilization","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Average"},"ReturnData":false},{"Id":"m","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"FreeableMemory","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Minimum"},"ReturnData":false},{"Id":"n","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"DatabaseConnections","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Maximum"},"ReturnData":false},{"Id":"r","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"ReadLatency","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Average"},"ReturnData":false},{"Id":"w","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"WriteLatency","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Average"},"ReturnData":false},{"Id":"cpu_avg_percent","Expression":"AVG(c)"},{"Id":"cpu_max_percent","Expression":"MAX(c)"},{"Id":"free_memory_min_mb","Expression":"MIN(m)/1048576"},{"Id":"connections_max","Expression":"MAX(n)"},{"Id":"read_latency_avg_ms","Expression":"AVG(r)*1000"},{"Id":"write_latency_avg_ms","Expression":"AVG(w)*1000"}]' --query 'MetricDataResults[].{id:Id,value:Values[0]}'`
+  `aws cloudwatch get-metric-data --region <region> --start-time <day_ago_utc> --end-time <now_utc> --metric-data-queries '[{"Id":"c","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"CPUUtilization","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Average"},"ReturnData":false},{"Id":"cm","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"CPUUtilization","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":60,"Stat":"Maximum"},"ReturnData":false},{"Id":"m","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"FreeableMemory","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Minimum"},"ReturnData":false},{"Id":"n","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"DatabaseConnections","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Maximum"},"ReturnData":false},{"Id":"r","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"ReadLatency","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Average"},"ReturnData":false},{"Id":"w","MetricStat":{"Metric":{"Namespace":"AWS/RDS","MetricName":"WriteLatency","Dimensions":[{"Name":"DBInstanceIdentifier","Value":"<instance>"}]},"Period":300,"Stat":"Average"},"ReturnData":false},{"Id":"cpu_avg_percent","Expression":"AVG(c)"},{"Id":"cpu_max_percent","Expression":"MAX(cm)"},{"Id":"free_memory_min_mb","Expression":"MIN(m)/1048576"},{"Id":"connections_max","Expression":"MAX(n)"},{"Id":"read_latency_avg_ms","Expression":"AVG(r)*1000"},{"Id":"write_latency_avg_ms","Expression":"AVG(w)*1000"}]' --query 'MetricDataResults[].{id:Id,value:Values[0]}'`
   `<instance>` is the instance identifier (Aurora: the writer).
 - With `pi` true, Performance Insights, the ten statements with the most load in the last 24
   hours:
@@ -96,10 +98,11 @@ cite these numbers ("CPU averaged 71% in the same day"); never compare them your
 ## 4. Deadlocks sweep
 The deadlocks skill reads the instance's logs with the entry's `account`, `--region` and
 `<id>` (Aurora: `/aws/rds/cluster/<cluster id>/...`), after the entry check. A new subject's note
-also gives the load at the time, for one occurrence, from `<occurred>` to one minute after:
-- `aws cloudwatch get-metric-statistics --region <region> --namespace AWS/RDS --metric-name CPUUtilization --dimensions Name=DBInstanceIdentifier,Value=<instance> --start-time <occurred> --end-time <occurred + 1 minute> --period 60 --statistics Maximum --query 'max(Datapoints[].Maximum)'`,
+also gives the load in the same window the log read used (`<since>` to `<until>`, as the deadlocks
+skill sets them; no new times):
+- `aws cloudwatch get-metric-statistics --region <region> --namespace AWS/RDS --metric-name CPUUtilization --dimensions Name=DBInstanceIdentifier,Value=<instance> --start-time <since> --end-time <until> --period 300 --statistics Maximum --query 'max(Datapoints[].Maximum)'`,
   and the same for `DatabaseConnections`;
-- with `pi` true: `aws pi get-resource-metrics --region <region> --service-type RDS --identifier <resource_id> --start-time <occurred> --end-time <occurred + 1 minute> --period-in-seconds 60 --metric-queries '[{"Metric":"db.load.avg"}]' --query 'max(MetricList[0].DataPoints[].Value)'`.
+- with `pi` true: `aws pi get-resource-metrics --region <region> --service-type RDS --identifier <resource_id> --start-time <since> --end-time <until> --period-in-seconds 300 --metric-queries '[{"Metric":"db.load.avg"}]' --query 'max(MetricList[0].DataPoints[].Value)'`.
 
-Put them in the note's `detail` as read: "at the time: CPU <cpu>%, <n> connections, load <load>".
-A call that fails is left out.
+Put them in the note's `detail` as read: "in the window: CPU up to <cpu>%, up to <n> connections,
+load up to <load>". A call that fails is left out.
