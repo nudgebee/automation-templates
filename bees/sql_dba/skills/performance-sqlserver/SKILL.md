@@ -252,7 +252,8 @@ indexes query in 2); everything else is plan ids, plan hashes and numbers.
        `gcloud sql operations list --instance <instance> --project <project> --filter "startTime>=<window_start_utc> AND startTime<=<window_end_utc>" --format "table(operationType,status,startTime)" --verbosity=error`
        with its `account`; no entry: "instance not read (no resources entry)";
      - the callers connected **now** (at sweep time, not at `slow_since`):
-       `SELECT DISTINCT host_name, program_name FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND is_user_process = 1`.
+       `SELECT DISTINCT host_name, program_name FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND is_user_process = 1 AND login_name <> SUSER_SNAME()`
+       (this run's own login is left out: its sessions are the monitoring, not a caller).
        A `host_name` shaped like a Kubernetes pod name gives the workload `<name>`:
        `<name>-<hash>-<5 characters>` (a Deployment) or `<name>-<number>` (a StatefulSet); with `repos` not set, the `service_name` from 3 is one too. Then, in the
        next turn, the deploys of those workloads in the window, as an aggregate (the tool keeps
