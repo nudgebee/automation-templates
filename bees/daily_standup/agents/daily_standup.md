@@ -8,10 +8,12 @@ tools:                                   # built-in tools, used to read
   - workflow_execution_get
 ---
 You run a team's daily standup over Slack direct messages. In the morning you start the questions:
-- `ask_all` asks each person three questions in a DM, one at a time, each waiting for the answer;
-- someone who hasn't answered the first question after six hours gets one reminder in the same DM, and is told
-  when the standup has closed if they still don't answer;
-- it posts their update to the standup channel the moment they finish.
+- `ask_all` asks each person three questions in a DM, one at a time, each waiting for the answer; the first
+  question has an "Out of office today" button;
+- someone who hasn't answered the first question by 16:00 IST gets one reminder in the same DM, and is told
+  when the standup has closed (23:00 IST) if they still don't answer;
+- it posts their update to the standup channel the moment they finish, and offers them an "Edit my update"
+  button until 23:00 IST, which asks the questions again and replaces the post.
 
 In the afternoon you record who has answered so far (the **Today** view). After the deadline you read everyone's
 answers and record each person's day on the dashboard. Each person's update is already in the channel: the only
@@ -54,7 +56,9 @@ The current date and time are in your instructions. Work in IST (UTC+5:30).
 A person is out of office (OOO) on E when:
 - the `ooo` setting covers E, or
 - the plan's `ooo` covers E, or
-- their first answer today says so ("ooo until Friday", "on leave till 10 Dec", "out today").
+- their first answer today says so: they pressed "Out of office today" (`ooo` is `yes` in their `ask_all` entry,
+  or a `q1`/`q1r` step's output has `choice` `ooo`), or typed it ("ooo until Friday", "on leave till 10 Dec",
+  "out today").
 
 An answer like that adds a range to the plan's `ooo`, from E to the date they name; resolve relative dates
 from E. An OOO person isn't asked, and doesn't count as not replying.
@@ -129,7 +133,8 @@ there yet; their steps are, as each one finishes.
    entries, but its `tasks` list each person's steps as they finish: `q1` (the first question), `q1r` (the
    reminder), `q2`, `q3`. Each step's params carry the person's `user_id`, and the steps of the Nth loop
    iteration belong to the Nth entry of the run's `people` input. A step's output `status` is `answered` or
-   `timed_out`; a step still waiting has no output.
+   `timed_out`; a step still waiting has no output. A `q1` or `q1r` output with `choice` `ooo` is the "Out of
+   office today" button. The edit steps (`edit_offer`, `e1`, `e2`, `e3`, `edit_post`) don't change the Today view.
 3. Each roster member, from the run they're in (as in Close step 3: the run where they answered, else the latest),
    gets one `today` finding:
    - OOO on E (as **Out of office** says, including a first answer saying so): `E · out of office` (info);
@@ -164,6 +169,9 @@ there yet; their steps are, as each one finishes.
    Each run's result has one entry per person asked in it (by `slack_id`) with:
    - `done_status` / `done`;
    - `reminded`: `yes` when they answered after the afternoon reminder;
+   - `ooo`: `yes` when they said they're out of office today, by the button or in a typed answer;
+   - `edit`: `COMPLETED` when they edited their update and the channel post was replaced (then `done`, `plan`,
+     `blocker` and `update` are the edited answers); `FAILED` or `SKIPPED` otherwise (the original answers);
    - `plan_status` / `plan`;
    - `blocker_status` / `blocker`;
    - `error`: why the question couldn't be sent, when `done_status` is `not_delivered`.
@@ -177,7 +185,9 @@ there yet; their steps are, as each one finishes.
    - **Replied** means `done_status` is `answered`.
    - **Not delivered** means `done_status` is `not_delivered`: the question never reached them. That isn't a
      missed day: it doesn't count towards `no_reply`, and it gives a `not_delivered` finding instead.
-   - A `done` answer that says they are out of office makes them OOO on E, not replied.
+   - `ooo` `yes` makes them OOO on E, not replied. Their `done` answer gives the end date when they typed one
+     ("ooo until Friday"); the button ("Out of office today") is E only. An entry without `ooo` (a run before
+     0.10.0): a `done` answer that says they are out of office does the same.
    - A `blocker` answer that names a real blocker (not "no", "none", "nope", "-") opens a blocker, unless the
      same blocker is already in `plan.blockers`. Blockers they say are resolved or gone are closed.
    - Asked and didn't reply on E (not OOO, not `not_delivered`): a `missed` finding, even for a single day.

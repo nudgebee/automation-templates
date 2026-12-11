@@ -5,17 +5,30 @@
 # the app blocked) doesn't fail the run either: that person's done_status is not_delivered, with
 # the reason in `error`, and everyone else's answers are kept. Change tier (it sends messages
 # outside the run).
-# Someone who hasn't answered the first question after six hours gets one reminder in the same DM,
-# which waits until the deadline; if that goes unanswered too, they're told the standup has closed.
+# Timing, by the clock in IST on the day the run started (`until`, not durations), so a run by hand
+# keeps the same deadlines: the first question waits until 16:00; anyone who hasn't answered gets
+# one reminder in the same DM, which waits until 23:00; if that goes unanswered too, they're told
+# the standup has closed. The plan and blocker questions wait 15 minutes each, so someone who
+# answers at 22:59 can still finish. After the post, an "Edit my update" button waits until 23:00;
+# a press asks the three questions again (each until 23:00) and replaces the post. A step reached
+# after its `until` times out at once, so every run ends by about 23:30, before the 23:45 close.
+# The automation's `timeout` (10m) is every other step's timeout and the base of the run's; the
+# platform gives a run with asks in a loop room for them (up to 7 days), so it never cuts one short.
+# Out of office: the "Out of office today" button on the first question or the reminder, or a typed
+# answer containing "ooo" ("ooo until Friday"). They get no plan or blocker question, and the post
+# says they're out of office; `ooo` is yes in the output.
+# Needs the platform release with ask buttons, `until` and post editing (notifications.ask
+# `choices`/`accept_text`/`until`/`timezone`, notifications.im `update_message_id`).
 # The answers kept in the output are unescaped (Slack sends & as &amp;); the channel post isn't.
 # A first answer that starts by repeating the question ("What have you done since yesterday?") or
 # with a short "Standup" heading line of its own (no colon, more lines after it) is posted and kept
-# without those lines: the update already has the question as its heading.
-summary: Ask each person the standup questions one at a time, remind them once, and post their update.
+# without those lines: the update already has the question as its heading. The same goes for an
+# edited first answer.
+summary: Ask each person the standup questions one at a time, remind them once, post their update, and let them edit it.
 slug: daily_standup__ask_all
 name: "Ask the standup questions"
-description: "DMs each person the three standup questions one by one, waiting for each answer, reminds anyone who hasn't answered after six hours, tells them when the standup has closed, and posts their update to the channel when they finish."
-version: 1.1.0
+description: "DMs each person the three standup questions one by one, waiting for each answer, with a button for out of office today; reminds anyone who hasn't answered by 16:00 IST, tells them when the standup has closed at 23:00 IST, posts their update to the channel when they finish, and lets them edit it until 23:00 IST."
+version: 1.2.0
 definition:
   version: "v1"
   inputs:
@@ -33,19 +46,21 @@ definition:
         item: "person"
         concurrency: 50
         tasks:
-          # Done since the last update. Waits six hours (10:00 to 16:00 IST on a scheduled run).
+          # Done since the last update. Waits until 16:00 IST. "Out of office today" answers it with
+          # choice ooo; a typed answer still counts.
           - id: q1
             type: notifications.ask
             params:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
-              question: "Hi <@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}>! :wave: It's time for *Daily Standup* in {{ Inputs.channel_label }}. Please share what you've been working on.\n\n*What have you done since {{ Inputs.since }}?*{% set prev = LoopItem.person | regex_replace('^[^§]*§§', '') %}{% if prev %}\nIn your previous report, you mentioned:\n>{{ prev | replace('\n', '\n>') }}{% endif %}\n\n_Out of office? Answer \"ooo until <date>\"._"
-              timeout: "6h"
+              question: "Hi <@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}>! :wave: It's time for *Daily Standup* in {{ Inputs.channel_label }}. Please share what you've been working on.\n\n*What have you done since {{ Inputs.since }}?*{% set prev = LoopItem.person | regex_replace('^[^§]*§§', '') %}{% if prev %}\nIn your previous report, you mentioned:\n>{{ prev | replace('\n', '\n>') }}{% endif %}\n\n_Out of office? Press *Out of office today*, or answer \"ooo until <date>\"._"
+              choices: [{label: "Out of office today", value: ooo}]
+              until: "16:00"
+              timezone: Asia/Kolkata
             failure_policy: { action: continue }
-          # One reminder for someone who hasn't answered, in the same DM, waiting until the deadline
-          # (16:00 to 23:00 IST). Together with q1 that is the same 13 hours as before. A reply to
-          # the first question's thread after q1 timed out isn't caught: the reminder asks them to
-          # answer this message.
+          # One reminder for someone who hasn't answered, in the same DM, waiting until the 23:00 IST
+          # deadline. A reply to the first question's thread after q1 timed out isn't caught: the
+          # reminder asks them to answer this message.
           - id: q1r
             type: notifications.ask
             depends_on: [q1]
@@ -54,8 +69,10 @@ definition:
             params:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
-              question: ":bell: Reminder: *Daily Standup* in {{ Inputs.channel_label }} is still waiting for your update. Please answer this message.\n\n*What have you done since {{ Inputs.since }}?*\n\n_Out of office? Answer \"ooo until <date>\"._"
-              timeout: "7h"
+              question: ":bell: Reminder: *Daily Standup* in {{ Inputs.channel_label }} is still waiting for your update. Please answer this message.\n\n*What have you done since {{ Inputs.since }}?*\n\n_Out of office? Press *Out of office today*, or answer \"ooo until <date>\"._"
+              choices: [{label: "Out of office today", value: ooo}]
+              until: "23:00"
+              timezone: Asia/Kolkata
             failure_policy: { action: continue }
           # Neither the question nor the reminder was answered: say the standup has closed, so a
           # late answer isn't typed into a DM that no longer records it.
@@ -72,7 +89,12 @@ definition:
           - id: q2
             type: notifications.ask
             depends_on: [q1r]
-            if: "{{ not Tasks['q1'].error and (Tasks['q1'].output.status == 'answered' or (Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered')) and not ((Tasks['q1'].output.status == 'answered' and 'ooo' in (Tasks['q1'].output.answer | lower)) or (not (Tasks['q1'].output.status == 'answered') and 'ooo' in (Tasks['q1r'].output.answer | lower))) }}"
+            if: "\
+              {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+              {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+              {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+              {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+              {{ (q1ok or q1rok) and not ooo }}"
             params:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
@@ -80,19 +102,25 @@ definition:
               timeout: "15m"
             failure_policy: { action: continue }
           # Blockers. Asked even when the plan question went unanswered, but not when the first
-          # question couldn't be sent or nobody answered it.
+          # question couldn't be sent, nobody answered it, or they're out of office.
           - id: q3
             type: notifications.ask
             depends_on: [q2]
-            if: "{{ not Tasks['q1'].error and (Tasks['q1'].output.status == 'answered' or (Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered')) }}"
+            if: "\
+              {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+              {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+              {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+              {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+              {{ (q1ok or q1rok) and not ooo }}"
             params:
               provider: slack
               user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
               question: "*Anything blocking your progress?*"
               timeout: "15m"
             failure_policy: { action: continue }
-          # Posted only for someone who answered. The post keeps Slack's own escaping (&amp;, &lt;,
-          # &gt;): unescaped, Slack would read <...> in an answer as a link or a mention.
+          # Posted only for someone who answered; for someone out of office it says just that. The
+          # post keeps Slack's own escaping (&amp;, &lt;, &gt;): unescaped, Slack would read <...> in
+          # an answer as a link or a mention.
           - id: update
             type: notifications.im
             depends_on: [q3]
@@ -104,9 +132,107 @@ definition:
               # One coloured block: Slack folds a long one behind "Show more".
               style: attachment
               color: "#2EB67D"
-              message: "<@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}> posted an update for *Daily Standup*\n\n*What have you done since {{ Inputs.since }}?*\n{% if Tasks['q1'].output.status == 'answered' %}{{ Tasks['q1'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') }}{% else %}{{ Tasks['q1r'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') }}{% endif %}\n\n*What will you do today?*\n{% if Tasks['q2'].status == 'COMPLETED' and Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n*Anything blocking your progress?*\n{% if Tasks['q3'].status == 'COMPLETED' and Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}"
+              message: "\
+                {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+                {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+                {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+                {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+                {% if ooo %}<@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}> is out of office today.{% if first.choice != 'ooo' %}\n>{{ first.answer | replace('\n', '\n>') }}{% endif %}\
+                {% else %}<@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}> posted an update for *Daily Standup*\n\n\
+                *What have you done since {{ Inputs.since }}?*\n{{ first.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') }}\n\n\
+                *What will you do today?*\n{% if (Tasks['q2'].status == 'COMPLETED' and Tasks['q2'].output.status == 'answered') %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n\
+                *Anything blocking your progress?*\n{% if (Tasks['q3'].status == 'COMPLETED' and Tasks['q3'].output.status == 'answered') %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}{% endif %}"
+          # After the post, for someone who answered (not out of office): one button, until 23:00 IST.
+          # Buttons only, so their typed messages still go to Nubi. A post made after 23:00 gets no
+          # offer (the step times out at once), and neither does a post that failed or returned no id.
+          - id: edit_offer
+            type: notifications.ask
+            depends_on: [update]
+            if: "\
+              {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+              {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+              {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+              {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+              {{ (q1ok or q1rok) and not ooo and Tasks['update'].status == 'COMPLETED' and (Tasks['update'].output.message_id | default('')) != '' }}"
+            params:
+              provider: slack
+              user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
+              question: "Posted to {{ Inputs.channel_label }}."
+              choices: [{label: "Edit my update", value: edit}]
+              accept_text: false
+              until: "23:00"
+              timezone: Asia/Kolkata
+            failure_policy: { action: continue }
+          # A press asks the three questions again, each showing the answer it replaces and waiting
+          # until 23:00 IST. An edit not finished by then is dropped: the post and answers stand.
+          - id: e1
+            type: notifications.ask
+            depends_on: [edit_offer]
+            if: "{{ Tasks['edit_offer'].status == 'COMPLETED' and Tasks['edit_offer'].output.status == 'answered' and Tasks['edit_offer'].output.choice == 'edit' }}"
+            params:
+              provider: slack
+              user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
+              question: "\
+                {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+                {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+                {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+                {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+                :pencil2: Editing your update in {{ Inputs.channel_label }}. Answer the three questions again by 23:00 IST and the post will be replaced.\n\n\
+                *What have you done since {{ Inputs.since }}?*\nYou wrote:\n>{{ first.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('\n', '\n>') }}"
+              until: "23:00"
+              timezone: Asia/Kolkata
+            failure_policy: { action: continue }
+          - id: e2
+            type: notifications.ask
+            depends_on: [e1]
+            if: "{{ (Tasks['e1'].status == 'COMPLETED' and Tasks['e1'].output.status == 'answered') }}"
+            params:
+              provider: slack
+              user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
+              question: "*What will you do today?*{% if (Tasks['q2'].status == 'COMPLETED' and Tasks['q2'].output.status == 'answered') %}\nYou wrote:\n>{{ Tasks['q2'].output.answer | replace('\n', '\n>') }}{% endif %}"
+              until: "23:00"
+              timezone: Asia/Kolkata
+            failure_policy: { action: continue }
+          - id: e3
+            type: notifications.ask
+            depends_on: [e2]
+            if: "{{ (Tasks['e2'].status == 'COMPLETED' and Tasks['e2'].output.status == 'answered') }}"
+            params:
+              provider: slack
+              user_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
+              question: "*Anything blocking your progress?*{% if (Tasks['q3'].status == 'COMPLETED' and Tasks['q3'].output.status == 'answered') %}\nYou wrote:\n>{{ Tasks['q3'].output.answer | replace('\n', '\n>') }}{% endif %}"
+              until: "23:00"
+              timezone: Asia/Kolkata
+            failure_policy: { action: continue }
+          # All three answered: replace the post, same shape, with the edited answers (an edit
+          # question left unanswered would keep the original answer for that part). Only this run's
+          # own post can be replaced, by the channel id the post returned. `continue`: a deleted post
+          # or a refused edit fails this person's step only, and their original post and answers
+          # stand; the output's `edit` says FAILED.
+          - id: edit_post
+            type: notifications.im
+            depends_on: [e3]
+            if: "{{ (Tasks['e1'].status == 'COMPLETED' and Tasks['e1'].output.status == 'answered') and (Tasks['e2'].status == 'COMPLETED' and Tasks['e2'].output.status == 'answered') and (Tasks['e3'].status == 'COMPLETED' and Tasks['e3'].output.status == 'answered') }}"
+            failure_policy: { action: continue }
+            params:
+              provider: slack
+              channel: "{{ Tasks['update'].output.channel }}"
+              update_message_id: "{{ Tasks['update'].output.message_id }}"
+              style: attachment
+              color: "#2EB67D"
+              message: "\
+                {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+                {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+                {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+                {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+                <@{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}> posted an update for *Daily Standup*\n\n\
+                *What have you done since {{ Inputs.since }}?*\n{% if (Tasks['e1'].status == 'COMPLETED' and Tasks['e1'].output.status == 'answered') %}{{ Tasks['e1'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') }}{% else %}{{ first.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') }}{% endif %}\n\n\
+                *What will you do today?*\n{% if (Tasks['e2'].status == 'COMPLETED' and Tasks['e2'].output.status == 'answered') %}{{ Tasks['e2'].output.answer }}{% elif (Tasks['q2'].status == 'COMPLETED' and Tasks['q2'].output.status == 'answered') %}{{ Tasks['q2'].output.answer }}{% else %}—{% endif %}\n\n\
+                *Anything blocking your progress?*\n{% if (Tasks['e3'].status == 'COMPLETED' and Tasks['e3'].output.status == 'answered') %}{{ Tasks['e3'].output.answer }}{% elif (Tasks['q3'].status == 'COMPLETED' and Tasks['q3'].output.status == 'answered') %}{{ Tasks['q3'].output.answer }}{% else %}—{% endif %}"
         # What's kept is unescaped: Slack sends &, < and > as &amp;, &lt; and &gt;, and the
-        # dashboard would show them that way.
+        # dashboard would show them that way. done, plan, blocker and update take the edited answers
+        # only when the edit replaced the post (edit_post COMPLETED); otherwise the original ones.
+        # A skipped or failed step has no output, so each read checks the step's status first.
         output:
           slack_id: "{{ LoopItem.person | regex_replace('(?s)§§.*$', '') }}"
           # answered (to the question or the reminder), timed_out, or not_delivered when the first
@@ -114,13 +240,47 @@ definition:
           done_status: "{% if Tasks['q1'].error %}not_delivered{% elif Tasks['q1'].output.status == 'answered' or (Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered') %}answered{% else %}{{ Tasks['q1'].output.status | default('skipped') }}{% endif %}"
           # yes when the answer came after the reminder.
           reminded: "{% if not Tasks['q1'].error and not (Tasks['q1'].output.status == 'answered') and (Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered') %}yes{% else %}no{% endif %}"
+          # yes when they're out of office today: the button, or a typed answer containing "ooo".
+          ooo: "\
+            {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+            {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+            {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+            {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+            {% if ooo %}yes{% else %}no{% endif %}"
+          # COMPLETED when the edit replaced the post, FAILED when replacing it failed, SKIPPED when
+          # there was no edit (no press, or not finished by 23:00).
+          edit: "{{ Tasks['edit_post'].status | default('skipped') }}"
           error: "{{ Tasks['q1'].error | default('') }}"
-          done: "{% if not Tasks['q1'].error and (Tasks['q1'].output.status == 'answered' or (Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered')) %}{% if Tasks['q1'].output.status == 'answered' %}{{ Tasks['q1'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}{{ Tasks['q1r'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% endif %}{% endif %}"
-          plan_status: "{{ Tasks['q2'].output.status | default('skipped') }}"
-          plan: "{{ Tasks['q2'].output.answer | default('') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}"
-          blocker_status: "{{ Tasks['q3'].output.status | default('skipped') }}"
-          blocker: "{{ Tasks['q3'].output.answer | default('') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}"
+          done: "\
+            {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+            {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+            {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+            {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+            {% set edited = Tasks['edit_post'].status == 'COMPLETED' %}\
+            {% if edited %}{{ Tasks['e1'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% elif q1ok or q1rok %}{{ first.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% endif %}"
+          plan_status: "\
+                {% set edited = Tasks['edit_post'].status == 'COMPLETED' %}\
+                {% if edited %}{{ Tasks['e2'].output.status }}{% else %}{{ Tasks['q2'].output.status | default('skipped') }}{% endif %}"
+          plan: "\
+                {% set edited = Tasks['edit_post'].status == 'COMPLETED' %}\
+                {% if edited %}{{ Tasks['e2'].output.answer | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}{{ Tasks['q2'].output.answer | default('') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% endif %}"
+          blocker_status: "\
+                {% set edited = Tasks['edit_post'].status == 'COMPLETED' %}\
+                {% if edited %}{{ Tasks['e3'].output.status }}{% else %}{{ Tasks['q3'].output.status | default('skipped') }}{% endif %}"
+          blocker: "\
+                {% set edited = Tasks['edit_post'].status == 'COMPLETED' %}\
+                {% if edited %}{{ Tasks['e3'].output.answer | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}{{ Tasks['q3'].output.answer | default('') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% endif %}"
           # The whole update as Markdown, for the task agent to point its finding at word for word.
-          # A skipped or failed step has no output, so each read checks the step's status first.
-          update: "**What have you done since {{ Inputs.since }}?**\n{% if not Tasks['q1'].error and (Tasks['q1'].output.status == 'answered' or (Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered')) %}{% if Tasks['q1'].output.status == 'answered' %}{{ Tasks['q1'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}{{ Tasks['q1r'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% endif %}{% else %}—{% endif %}\n\n**What will you do today?**\n{% if Tasks['q2'].status == 'COMPLETED' and Tasks['q2'].output.status == 'answered' %}{{ Tasks['q2'].output.answer | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}—{% endif %}\n\n**Anything blocking your progress?**\n{% if Tasks['q3'].status == 'COMPLETED' and Tasks['q3'].output.status == 'answered' %}{{ Tasks['q3'].output.answer | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}—{% endif %}"
+          update: "\
+            {% set q1ok = not Tasks['q1'].error and Tasks['q1'].output.status == 'answered' %}\
+            {% set q1rok = not Tasks['q1'].error and not q1ok and Tasks['q1r'].status == 'COMPLETED' and Tasks['q1r'].output.status == 'answered' %}\
+            {% set first = {} %}{% if q1ok %}{% set first = Tasks['q1'].output %}{% elif q1rok %}{% set first = Tasks['q1r'].output %}{% endif %}\
+            {% set ooo = (q1ok or q1rok) and (first.choice == 'ooo' or 'ooo' in (first.answer | lower)) %}\
+            {% set edited = Tasks['edit_post'].status == 'COMPLETED' %}\
+            **What have you done since {{ Inputs.since }}?**\n\
+            {% if edited %}{{ Tasks['e1'].output.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% elif q1ok or q1rok %}{{ first.answer | regex_replace('(?i)^(?:[[:space:]]*(?:[*_]*what have you done since[^[:cntrl:]?]*[?][*_]*[[:blank:]]*(?m:$)|[*_#[:blank:]]*standup(?:[^[:cntrl:][:alnum:]:][^[:cntrl:]:]{0,30})?[[:blank:]]*[[:cntrl:]]))+[[:space:]]*', '') | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}—{% endif %}\n\n\
+            **What will you do today?**\n\
+            {% if edited %}{{ Tasks['e2'].output.answer | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% elif (Tasks['q2'].status == 'COMPLETED' and Tasks['q2'].output.status == 'answered') %}{{ Tasks['q2'].output.answer | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}—{% endif %}\n\n\
+            **Anything blocking your progress?**\n\
+            {% if edited %}{{ Tasks['e3'].output.answer | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% elif (Tasks['q3'].status == 'COMPLETED' and Tasks['q3'].output.status == 'answered') %}{{ Tasks['q3'].output.answer | replace('&lt;', '<') | replace('&gt;', '>') | replace('&amp;', '&') }}{% else %}—{% endif %}"
   timeout: "10m"
