@@ -53,10 +53,12 @@ Example comment:
 > - RAG-Server CI / app-build: fails because of this update: `rag/core/llm/providers.py:143: error: No overload variant of "create"`
 
 ## Setup
-1. **Account.** Install it on **one** account in a **non-production** environment. It works on repositories, not on
-   the cluster, and the install refuses a second account or a production one.
-2. **GitHub.** Pick your GitHub integration. It needs to read pull requests, Actions runs and logs, and code, and to
-   write pull request reviews.
+1. **Where.** Install it on **one** account in a **non-production** environment, or on **one non-production
+   environment**. It works on repositories, not on a cluster, and the install refuses a second account or a production
+   account or environment. On an environment it needs no cloud account or cluster: only the environment's GitHub
+   integration.
+2. **GitHub.** Pick your GitHub integration (on an environment, one of the environment's). It needs to read pull
+   requests, Actions runs and logs, and code, and to write pull request reviews.
 3. **Repositories.** List them in **Repositories** (`owner/name`, comma-separated).
 4. **Posting.** A new install starts at **Suggest only**: verdicts appear on the task agent's page and nothing is
    posted. Set **Non-production** to **Act** to post them. Verdicts suggested earlier are posted within a day.
