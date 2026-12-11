@@ -1,6 +1,6 @@
 ---
 name: hygiene-sqlserver
-description: The daily hygiene checks for SQL Server - per database (index advice, duplicate and unused indexes, statistics, Query Store, long transactions, file space) and once per server (log, jobs, tempdb, version store, disks, memory, edition). Each check names its catalogue entry, its count query, and its detail query.
+description: The daily hygiene checks for SQL Server - per database (index advice, duplicate and unused indexes, statistics, Query Store, long transactions, file space) and once per server (log, jobs, tempdb, version store, disks, memory, connections, serious errors, edition). Each check names its catalogue entry, its count query, and its detail query.
 ---
 # SQL Server hygiene
 
@@ -39,6 +39,7 @@ Every check that ran goes into `checked` as `{target, check: <name>}`.
 | hygiene_storage | server | warning (critical below 5% free) | volumes |
 | hygiene_memory_pressure | server | warning | percent |
 | hygiene_connections | server | from the query | percent |
+| sql_errors | server | from the query | — |
 | hygiene_edition_evidence | server | info | — |
 
 ## hygiene_monitoring_off
@@ -237,6 +238,45 @@ yourself.
 Fix: find who holds the sessions (`sys.dm_exec_sessions` by `program_name` and `host_name`), then
 fix the application's connection pooling or raise `user connections` (on RDS through the
 parameter group).
+
+## sql_errors (server)
+Serious errors in the last 24 hours, from SQL Server's own `system_health` session (on by
+default, RDS included): I/O corruption (823, 824), a scheduler that stopped yielding, memory
+errors (701, 802, 8645, 8651, 17803), and any other error of severity 21 or more. Severity 20
+alone is left out: it ends only one session, and a client dropping its connection (4014) would
+flood it. The query groups and counts; never count or classify rows yourself.
+
+The event file, SQL Server 2017 and later (`<day_ago_utc>` from preflight):
+
+`WITH f AS (SELECT object_name, timestamp_utc, event_data FROM sys.fn_xe_file_target_read_file('system_health*.xel', NULL, NULL, NULL)), ev AS (SELECT f.object_name, f.timestamp_utc, x.e.value('(event/data[@name="error_number"]/value)[1]', 'int') AS err, x.e.value('(event/data[@name="severity"]/value)[1]', 'int') AS sev, LEFT(x.e.value('(event/data[@name="message"]/value)[1]', 'nvarchar(max)'), 200) AS message FROM f CROSS APPLY (SELECT CAST(f.event_data AS xml) AS e) x WHERE f.object_name IN ('error_reported', 'scheduler_monitor_non_yielding_ring_buffer_recorded') AND f.timestamp_utc >= '<day_ago_utc>'), o AS (SELECT MIN(timestamp_utc) AS oldest_utc FROM f), y AS (SELECT timestamp_utc, message, CASE WHEN object_name <> 'error_reported' THEN 'scheduler' WHEN err IN (823, 824) THEN 'io_corruption' WHEN err IN (701, 802, 8645, 8651, 17803) THEN 'memory' WHEN sev >= 21 THEN 'fatal_other' END AS class FROM ev), g AS (SELECT class, COUNT(*) AS n, MIN(timestamp_utc) AS first_utc, MAX(timestamp_utc) AS last_utc, MAX(message) AS message, CASE WHEN class IN ('io_corruption', 'scheduler') THEN 'critical' ELSE 'warning' END AS severity FROM y WHERE class IS NOT NULL GROUP BY class) SELECT g.class, g.n, g.first_utc, g.last_utc, g.message, g.severity, CASE WHEN SUM(CASE WHEN g.severity = 'critical' THEN 1 ELSE 0 END) OVER () > 0 THEN 'critical' WHEN COUNT(g.class) OVER () > 0 THEN 'warning' END AS worst, o.oldest_utc FROM o LEFT JOIN g ON 1 = 1 OPTION (MAX_GRANT_PERCENT = 1)`
+
+The event file can't be read (older versions, or no file target): the ring buffer, same columns:
+
+`WITH rb AS (SELECT CAST(t.target_data AS xml) AS d FROM sys.dm_xe_session_targets t JOIN sys.dm_xe_sessions s ON s.address = t.event_session_address WHERE s.name = 'system_health' AND t.target_name = 'ring_buffer'), all_ev AS (SELECT n.x.value('@name', 'varchar(80)') AS object_name, n.x.value('@timestamp', 'datetime2') AS timestamp_utc, n.x.value('(data[@name="error_number"]/value)[1]', 'int') AS err, n.x.value('(data[@name="severity"]/value)[1]', 'int') AS sev, LEFT(n.x.value('(data[@name="message"]/value)[1]', 'nvarchar(max)'), 200) AS message FROM rb CROSS APPLY rb.d.nodes('RingBufferTarget/event') n(x)), o AS (SELECT MIN(timestamp_utc) AS oldest_utc FROM all_ev), y AS (SELECT timestamp_utc, message, CASE WHEN object_name = 'scheduler_monitor_non_yielding_ring_buffer_recorded' THEN 'scheduler' WHEN object_name <> 'error_reported' THEN NULL WHEN err IN (823, 824) THEN 'io_corruption' WHEN err IN (701, 802, 8645, 8651, 17803) THEN 'memory' WHEN sev >= 21 THEN 'fatal_other' END AS class FROM all_ev WHERE timestamp_utc >= '<day_ago_utc>'), g AS (SELECT class, COUNT(*) AS n, MIN(timestamp_utc) AS first_utc, MAX(timestamp_utc) AS last_utc, MAX(message) AS message, CASE WHEN class IN ('io_corruption', 'scheduler') THEN 'critical' ELSE 'warning' END AS severity FROM y WHERE class IS NOT NULL GROUP BY class) SELECT g.class, g.n, g.first_utc, g.last_utc, g.message, g.severity, CASE WHEN SUM(CASE WHEN g.severity = 'critical' THEN 1 ELSE 0 END) OVER () > 0 THEN 'critical' WHEN COUNT(g.class) OVER () > 0 THEN 'warning' END AS worst, o.oldest_utc FROM o LEFT JOIN g ON 1 = 1 OPTION (MAX_GRANT_PERCENT = 1)`
+
+- Neither query readable: `SELECT CAST(SERVERPROPERTY('EngineEdition') AS int) AS engine_edition`.
+  5 is Azure SQL Database, which has no `system_health` to read: the check does not apply there,
+  so it goes into `checked` with no finding, and `evidence` says "Azure SQL Database: no
+  system_health". Otherwise not run (neither `checked` nor a finding), and `evidence` says why,
+  as the deadlocks skill does (the login, or `system_health` not running).
+- The query answered: `checked`, and `evidence` says "system_health holds events since
+  `oldest_utc`". On a busy server that can be less than 24 hours: say so; it is still checked.
+- One row with `class` empty: nothing found.
+- Rows with a `class`: ONE finding, `severity` = `worst`, `next: ticket` (as every warning or
+  critical hygiene finding), title "<classes, comma-separated> in system_health", no `value`. `detail`: one line per row,
+  as read: class, `n` times, first and last time, and the message with any IP address or host
+  name replaced by `<host>`.
+
+Fix, per class found:
+- `io_corruption`: run `DBCC CHECKDB` on the database the message names in a quiet window, and
+  check the storage (on RDS, the instance's events and a support case); restore from a backup if
+  CHECKDB reports corruption.
+- `scheduler`: a scheduler stopped yielding (a long CPU-bound task, a hung I/O or a driver): look
+  for a memory dump and the error log around that time; open a support case if it repeats.
+- `memory`: SQL Server ran out of memory for a request: see hygiene_memory_pressure and the
+  queries with large grants; a bigger instance class or `max server memory`.
+- `fatal_other`: read the message; a severity 21 to 25 error is a database or server fault, not
+  an application one.
 
 ## hygiene_edition_evidence (server)
 Facts for a review of Enterprise against Standard, on Enterprise edition only (not Developer).

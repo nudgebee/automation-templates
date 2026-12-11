@@ -1,0 +1,4 @@
+name: 'Performance sweep on one SQL Server database orders where a regressed query is placed with window 2026-11-18T12:00:00Z to 2026-11-19T18:00:00Z and sys.objects shows shop.orders modify_date 2026-11-20T09:00:00Z (after the window) - the note says shop.orders changed since, at that time, and that a change inside the window would be hidden; it does not say the table changed around then'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

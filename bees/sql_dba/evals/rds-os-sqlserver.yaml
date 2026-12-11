@@ -1,0 +1,4 @@
+name: 'Performance sweep on a SQL Server database sales with an aws resources entry and monitoring 60 - the OS query is the Windows one (physAvailKb, commitTotKb, sqlServerTotKb), and its values go into rds_load''s OS line as read'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

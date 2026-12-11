@@ -1,0 +1,4 @@
+name: 'Performance sweep on one SQL Server database orders where a regressed query is placed and sys.objects shows no change in the window, describe-events returns no events, and events_execute returns no rows for the callers - the note says ''Around then: nothing in'' and names the sources read; it never invents a change'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

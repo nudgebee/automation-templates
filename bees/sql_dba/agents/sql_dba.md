@@ -89,7 +89,8 @@ The run message says which:
    `checked` entries or metrics, so it shows as "not checked". An `unreachable` database with a
    `gcp:` entry gets cloud-sql's instance state in its `detail` (cloud-sql, the entry check).
 3. **Hygiene sweep, per database that passed.** Follow the hygiene skill for its engine.
-   - SQL Server's server checks (log, jobs, tempdb, version store, disks, memory, edition) run
+   - SQL Server's server checks (log, jobs, tempdb, version store, disks, memory, connections,
+     serious errors, edition) run
      once per server label, on the label's first entry, with `target` = the label.
    - A check that ran goes into `checked`, whether it found something or not.
    - A check that found something also gives ONE finding. Its `detail` names the items the
@@ -143,7 +144,11 @@ A run that stops early must leave whole databases behind, not half of each.
   the earlier result, and two turns of nothing but repeated calls end the run, leaving every
   database after it unchecked. Treat the check as not run (step 3) and go on to the next check or
   database. A connection or login error in preflight makes the database unreachable: skip it.
-- Log, trace and cloud calls only read too: `logging read`, `logs filter-log-events`. Never call
+- Log, trace and cloud calls only read too: `logging read`, `logs filter-log-events`, `logs
+  start-query` and `logs get-query-results` (a CloudWatch Logs Insights query reads). A
+  `get-query-results` sent again as it was is answered from the first result: a query still
+  running is read once more only as cloud-rds says.
+  Never call
   `code_analyzer` yourself: the code agent runs only through `open_fix_pr`.
 
 ## The code agent
@@ -197,7 +202,8 @@ another ask's. The step keeps one pull request per key.
 `evidence` is markdown, one section per subject (at most 10, most occurrences
 first) with the subject; the statements with every literal value replaced by `?`, as in a subject;
 the tables and indexes; the lock each process held and waited for and the victim (a deadlock), or
-the plans, timings and any index that is gone (a regression), or the pattern, lock wait, executions,
+the plans, timings, any index that is gone, and when it got slow with what changed around then (a
+regression), or the pattern, lock wait, executions,
 average, CPU and waiting share as read, with the other lock-wait rows on the same table (a lock wait),
 or the statement, its calls, mean, share and cause as read, the date its counters start, and the
 tables it names with their indexes (a slow statement); and the fix you propose. For a `slow_sql`
@@ -279,10 +285,14 @@ Write a subject's note again when it is read in this run and its ask has ended i
 of its note's `code` in `<bee_metrics>` doesn't show yet. Never say a pull request was opened unless
 an `answered` ask has its link: an ask still running was asked for, not done.
 
-**The plan** is `{"asks": [...]}`. Return it whole in every answer, changed or not; with none kept
-yet, start from `{"asks": []}`. An ask that ended stays, so its subjects are not asked again: 30 days
-after its `asked_at`, keep only its `target`, `repo`, `subjects`, `state` and `pr`. Keep the plan
-under 12 KB: past that, drop the oldest ended asks first. A plan over 16 KB is not kept.
+**The plan** is `{"asks": [...], "regressions": {...}}`. Return it whole in every answer, changed
+or not, both parts; with none kept yet, start from `{"asks": [], "regressions": {}}` (a plan from
+before 0.14.0 has no `regressions`: add it empty). An ask that ended stays, so its subjects are not
+asked again: 30 days after its `asked_at`, keep only its `target`, `repo`, `subjects`, `state` and
+`pr`. `regressions` keeps when each regression got slow and what changed around then
+(performance-sqlserver says what goes in it and when). Keep the plan under 12 KB: past that, drop
+`regressions` entries first, oldest `read_at` first, and only then the oldest ended asks: an
+ended ask is what stops its subjects being asked again. A plan over 16 KB is not kept.
 
 ## Numbers
 Every number in a finding or a metric comes from a query result: a `COUNT(*)` for how many
@@ -316,7 +326,7 @@ answer without one of them is refused and the run fails with nothing kept:
  "plan": {"asks": [{"target": "orders-db", "repo": "acme/orders-api", "kind": "deadlock", "plan_key": "orders-db-deadlock-202611200631",
    "subjects": ["insert order_items / update orders"], "workflow_id": "<workflow_id>", "execution_id": "<execution_id>",
    "asked_at": "2026-11-20T06:31:12Z", "tries": 1, "state": "answered", "pr": "https://github.com/acme/orders-api/pull/41",
-   "code": "acme/orders-api internal/orders/store.go:212"}]},
+   "code": "acme/orders-api internal/orders/store.go:212"}], "regressions": {}},
  "evidence": [{"claim": "orders-db has 2 duplicate indexes", "source": "mysql_query_execute instance=orders-db: sys.schema_redundant_indexes count"}]}
 ```
 - `target` is the entry's name, except for SQL Server's server checks (the hygiene skill's, and
@@ -324,7 +334,8 @@ answer without one of them is refused and the run fails with nothing kept:
   - a name from the engine's skill catalogue, as written there;
   - `perf_top_sql` or `perf_lock_waits` (performance sweep);
   - `unreachable`, `identity`, `read_only`, `server_label` or `shared_server` (preflight);
-  - `resource`, `rds_sources`, `rds_events`, `rds_replica_lag` or `rds_load` (cloud-rds);
+  - `resource`, `rds_sources`, `rds_events`, `rds_replica_lag`, `rds_error_log` or `rds_load`
+    (cloud-rds);
   - `cloudsql_incidents`, `cloudsql_maintenance` or `cloudsql_recovery` (cloud-sql).
 - `detail` names what was found, as the check's skill says: several items as a Markdown list, one
   item per line, never one paragraph, or as a Markdown table where the skill gives one (top
@@ -344,7 +355,7 @@ answer without one of them is refused and the run fails with nothing kept:
 - `next` (optional) says what a person does next. A `warning` or `critical` finding from a hygiene
   check, and a `warning` or `critical` `perf_lock_waits`, get `next: ticket`: the task agent's page then
   offers to make a ticket for it, one per episode. So do a `warning` `rds_events`,
-  `rds_replica_lag` or `cloudsql_incidents`. No other finding gets `next` (preflight's and `resource` findings are the
+  `rds_replica_lag` or `cloudsql_incidents`, and every `rds_error_log` finding. No other finding gets `next` (preflight's and `resource` findings are the
   install's to fix, not a ticket).
 - A note's `check` is the rule it explains: `deadlock_repeat` (a pattern), `deadlocks_repeat_any`
   (statements unavailable), `blocking_repeat`, `query_regression` or `lock_wait_repeat` (a query
