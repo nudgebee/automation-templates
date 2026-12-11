@@ -1,0 +1,4 @@
+name: A release on the latest chart version
+trigger: fixtures/up-to-date.json
+expect:
+  verdict: current

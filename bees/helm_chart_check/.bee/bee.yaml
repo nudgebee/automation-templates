@@ -1,0 +1,58 @@
+schema: bee/v1
+name: helm_chart_check                   # canonical: snake_case, fixed forever
+display_name: Helm Chart Check
+version: 0.1.0
+description: Tells you whether a Helm release is out of date. Name a release and it reports the installed and latest chart version, how far behind it is, whether the chart is deprecated, and the file in your repository that sets the version. It only reports.
+author: { name: Nudgebee }
+
+install:
+  account_types: [k8s]
+
+integrations:
+  - id: repos
+    types: [github, gitlab]
+    access: read
+    required: false
+    why: Finds the file that sets a release's chart version, and reads a chart's README for where it is published. Without it, the file is reported as not found.
+
+settings:
+  repositories:
+    type: string
+    title: Repositories to search
+    description: Comma-separated repositories (owner/name) where your Helm releases are defined. Empty means it searches every repository the integration can read.
+    default: ""
+
+output:                                  # summary, evidence and runs are built in
+  verdict: { enum: [current, behind, deprecated, unknown, no_release] }
+  checked:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [version, deprecation] }
+      required: [target, check]
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [version, deprecation] }
+        severity: { enum: [info, warning] }
+        title: { type: string }
+        detail: { type: string }
+        fix: { type: string }
+        link: { type: string }
+      required: [target, check, severity, title, detail]
+
+# One finding per release and check (target namespace/release). A run covers only the releases it was asked about.
+findings:
+  checked_field: checked
+  findings_field: findings
+
+budget:
+  # Uncached input + output per run; input read from the prompt cache does not count.
+  max_tokens_per_run: 200000
+  max_runs_per_day: 20                   # one run per question
+  timeout: 15m

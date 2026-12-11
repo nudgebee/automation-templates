@@ -1,0 +1,4 @@
+name: The agent cannot list Helm Secrets; the pin gives the repository
+trigger: fixtures/labels-mode.json
+expect:
+  verdict: behind

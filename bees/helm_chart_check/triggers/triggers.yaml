@@ -1,0 +1,12 @@
+# A person asks: "@helm_chart_check monitoring/grafana", or Run now with the release in the note.
+triggers:
+  - name: chat
+    type: chat
+  # Run now needs a trigger that is not chat. The monthly run has no release named, so it only
+  # lists what is installed and says how to ask.
+  - type: schedule
+    params:
+      cron: "0 7 1 * *"
+      evidence: "Monthly run."
+    dedupe: "monthly"
+    window: 12h

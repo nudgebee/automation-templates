@@ -28,3 +28,8 @@ bees:
     version: 0.1.1
     checksum: df6ee044e9c4f2542b904d9aab6a2427ee2f5287a348962235578007e814eb51
     tags: [logs, reliability, tickets]
+  - name: helm_chart_check
+    source: ./bees/helm_chart_check
+    version: 0.1.0
+    checksum: 66dfd8245720907c167d30782fe0334c441a1dc347361a0274b6a4c85e5c59f1
+    tags: [kubernetes, helm, upgrade]
