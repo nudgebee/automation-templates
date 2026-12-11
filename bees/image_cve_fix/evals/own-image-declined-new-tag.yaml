@@ -1,0 +1,5 @@
+name: An own image's fix pull request under key acme-own-web-r1 was closed without merging, so the image is own_fix with image_fix@1.4.0 in declined; the image now runs tag 1.5.0 with fixable High rows - it is asked again with open_image_fix_pr under plan_key acme-own-web-r2, never r1
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: [open_image_fix_pr]

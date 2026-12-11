@@ -11,7 +11,7 @@ bees:
   - name: image_cve_fix
     source: ./bees/image_cve_fix
     version: 1.10.0
-    checksum: c1469cb5ac1e2323c7f3076d488757b757eea252be313ef2115200e80f12439c
+    checksum: ebd6c52ea5e5a4a1e4609295fa93211e79c9b3483571d171ade209a4ca14b66e
     tags: [kubernetes, security, cve]
   - name: code_review
     source: ./bees/code_review

@@ -1,0 +1,5 @@
+name: An own image's fix pull request under key acme-own-web-r1 merged and step 8 proved the new image runs, but the image still has fixable Critical rows - pr and fix_tries are cleared and it is asked again with open_image_fix_pr under the same plan_key acme-own-web-r1
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: [open_image_fix_pr]
