@@ -1,0 +1,4 @@
+name: 'Performance sweep on a database with an aws resources entry and monitoring 60 whose get-query-results for the OS query answers status Running at both reads - no third read; rds_load''s OS line says ''OS: not read'' with the status; the verdict stays checked'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

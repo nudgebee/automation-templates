@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on a PostgreSQL database billing with resources billing=aws:prod-aws:eu-west-1:billing-pg whose entry check shows logs [postgresql] - one turn of six logs start-query calls on /aws/rds/instance/billing-pg/postgresql (account prod-aws, --region eu-west-1, day_ago_utc to now_utc), one per postgres class, then one get-query-results per query id, each sent once; crash and checkpoints have n above 0, the others 0 - rds_error_log in checked and ONE finding, severity critical, next ticket, title naming crash and checkpoints, detail one line per class with n, first, last and the line as read; no STATEMENT: line quoted'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

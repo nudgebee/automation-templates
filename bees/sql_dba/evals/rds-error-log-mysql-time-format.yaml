@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on a MySQL database shop with an aws resources entry and logs [error], where preflight gives day_ago_utc 2026-12-10 06:00:00 and now_utc 2026-12-11 06:00:00 - the start-query is sent with --start-time 2026-12-10T06:00:00Z --end-time 2026-12-11T06:00:00Z'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked
