@@ -1,25 +1,25 @@
-# Hands the code agent the fixable CVEs of up to three images built from one repository, with everything the
-# task agent found about them, and lets the agent choose the fixes and open ONE pull request in that
-# repository — or answer why nothing should change. The findings are context, not a recipe: where each
+# Hands the code agent the fixable CVEs of an image built from one repository (the task agent asks one image
+# at a time; up to three are still accepted), with everything the task agent found about it, and lets the agent
+# choose the fixes and open ONE pull request in that repository — or answer why nothing should change. The findings are context, not a recipe: where each
 # package comes from (the project's own manifest, a tool the image bundles, an OS package), what was already
 # checked, upstream release status. The agent answers per image (fixed, no_change, failed), so one image that
 # can't be fixed doesn't cost the others. The step (scm.github.open_pull_request) runs without an approval: a
 # pull request changes nothing until a person merges it. It keeps one pull request per plan_key (an open one is
-# returned, one a person closed unmerged is never reopened), opens at most three a day, never merges, and holds
+# returned, one a person closed unmerged is never reopened), opens at most ten a day, never merges, and holds
 # a fix that changes CI configuration. The step waits for the agent's answer up to its timeout; the task agent
 # reads this execution on a later run.
-summary: Ask the code agent to fix the CVEs of up to three images built from one repository, in one pull request.
+summary: Ask the code agent to fix the CVEs of an image built from one repository, in one pull request.
 slug: image_cve_fix__open_image_fix_pr
 name: "Open an image fix pull request"
-description: "Gives the code agent the fixable CVEs of up to three images built from one repository and what the task agent found about them, lets it choose the smallest safe fixes, and opens one pull request in that repository, answering per image what it changed or why nothing should change. Runs without an approval and never merges."
-version: 3.0.0
+description: "Gives the code agent the fixable CVEs of an image (up to three accepted) built from one repository and what the task agent found about them, lets it choose the smallest safe fixes, and opens one pull request in that repository, answering per image what it changed or why nothing should change. Runs without an approval and never merges."
+version: 3.1.0
 definition:
   version: "v1"
   inputs:
     - { id: repo, type: string, required: true, description: "owner/name of the GitHub repository that builds the images" }
-    - { id: images, type: string, required: true, description: "Comma-separated names of one to three images this repository builds: the last part of each path, without registry host or tag" }
+    - { id: images, type: string, required: true, description: "The name of the image this repository builds (an older ask may list up to three, comma-separated): the last part of each path, without registry host or tag" }
     - { id: findings, type: string, required: true, description: "Markdown, one section per image headed by its name: the fixable Critical and High rows (package, installed, fixed, severity, CVE) and what is known about each: where it comes from, what was already checked, upstream release status" }
-    - { id: plan_key, type: string, required: true, description: "The images' plan key, kept by the task agent across retries: <account>-own-<the images' names, sorted, joined by -> cut to 66 characters, then -<time first asked, YYYYMMDDHHMM UTC>, lower case; one pull request per key" }
+    - { id: plan_key, type: string, required: true, description: "The image's plan key, kept by the task agent across asks: <account>-own-<image name>-r<n>, lower case, at most 80 characters; one open pull request per key, a merged one starts the next" }
     - { id: base_branch, type: string, required: false, description: "Branch to open the pull request against; the repository's default branch when empty" }
   triggers:
     - type: manual
@@ -30,6 +30,7 @@ definition:
         integration_id: "{{ Install.integrations.repos.id }}"
         repo: "{{ Inputs.repo }}"
         plan_key: "{{ Inputs.plan_key }}"
+        max_prs_per_day: 10
         base_branch: "{{ Inputs.base_branch | default('') }}"
         goal: |-
           Goal: remove the fixable Critical and High CVEs below from the container images {{ Inputs.images }}, all built from this repository, with the smallest safe change for each, as ONE pull request. An image with no safe fix today gets no change; say why. You choose the fixes: the findings are context, not instructions.
@@ -44,7 +45,7 @@ definition:
           - move a tool the image bundles to a release that has the fix, or build that tool from source with the fixed dependency when no such release exists yet;
           - refresh the base image or the OS package layer when the fix is an OS package update that is published;
           - no change, when the fix isn't published upstream yet.
-          Images often share a base image or a manifest: one change may fix several of them.
+          Images often share a base image or a manifest: one change may fix several of them. Pull requests for other images of this repository may be open or opening at the same time: change only files these images' builds use, and say in the body when a change touches a file other images share.
 
           Rules: change only what these images' builds need (their Dockerfiles and the manifests of what they build), never CI workflow files; keep builds reproducible (pin versions); never remove OS packages; no major version bump without saying why; leave alone packages an open pull request already raises; one pull request for all the images. When you can't fix one image, still fix the others. Verify what you can in the workspace (the changed modules build, lock files match their manifests) and tell the reviewer how to confirm the CVEs are gone (rescan each rebuilt image).
           Pull request title: what changed and in which images. Body: per image, the findings, the options you weighed, your choice and why, how to verify, and the CVEs this leaves; no cluster, namespace or registry host names.

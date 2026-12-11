@@ -97,8 +97,8 @@ Before anything else, rule out two cheaper moves:
   `own_fix`, with that as `next`).
 
 Then, when the `own_repos` setting maps the image to a repository (`<image prefix>=<owner>/<repo>`,
-longest prefix wins), the image is `image_fix`: step 7 hands it to `open_image_fix_pr`, together with the other
-`image_fix` images of the same repository (up to three per ask). Gather its findings when it is asked for. The code agent chooses the fix, so give
+longest prefix wins), the image is `image_fix`: step 7 hands it to `open_image_fix_pr`, in an ask of its own
+(one pull request per image). Gather its findings when it is asked for. The code agent chooses the fix, so give
 it facts, not a recipe (no "Fix:" line: a suggested fix narrows what it looks at) — `findings` is
 markdown with:
 - the fixable Critical and High rows for the running tag: CVE, package, installed, fixed, severity;
