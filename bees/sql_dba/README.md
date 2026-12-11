@@ -204,6 +204,41 @@ What changed since v0.4:
   - **deadlocks:** the instance's Cloud SQL logs from the entry's account, matched on
     `<project>:<instance>`;
   - **not yet:** CPU, memory and disk numbers, and Query Insights statements.
+- **When a query got slow, and what changed around then** (0.14.0, SQL Server regressions): the
+  note behind a "Query regressed" finding starts with when the query got slow, from Query Store
+  in 6-hour buckets over the last 8 days against the 7 days before. When that time is placed, it
+  lists what changed around then (from 24 hours before to 6 hours after):
+  - the tables and procedure created or altered (creating or dropping an index alters its
+    table); `sys.objects` keeps only the last change, so a later one hides it, and the note says
+    so;
+  - the RDS instance's events, or the Cloud SQL instance's operations, with a `resources` entry;
+  - deploys of the apps connected to the database now, from their sessions' host names (a
+    Kubernetes pod name gives its workload) and Nudgebee's Kubernetes change events in the run's
+    own account.
+
+  These are leads, "around then", never "the cause": the fix still comes from the plans,
+  statistics and indexes. The code agent's ask carries them, and its pull request may name a
+  commit from the week before as a candidate; it never reverts a commit for its timing alone.
+  A time that can't be placed yet (slow only in the last 6 hours) is tried again on the next
+  sweep. What the note needs again later is kept in the plan, under `regressions`.
+- **Serious errors, SQL Server** (`sql_errors`, daily hygiene, once per server, 0.14.0): from
+  SQL Server's own `system_health` session, any host: I/O corruption (823, 824), a scheduler that
+  stopped yielding, memory errors (701, 802, 8645, 8651, 17803), and other errors of severity 21
+  or more, in the last 24 hours, counted by the query. `system_health` keeps a few files: on a busy
+  server that can be under a day, and the evidence says since when.
+- **Error log, RDS** (`rds_error_log`, daily hygiene, 0.14.0): when the engine's log is exported to
+  CloudWatch Logs, one Logs Insights query a day that matches and counts each class of error (SQL Server: I/O taking over 15 s,
+  reads that succeeded on retry, log or file full; PostgreSQL: PANIC and crashes, disk full,
+  wraparound, out of memory, checkpoints too frequent, connection slots; MySQL: crashes, page
+  corruption, long semaphore waits, out of memory, too many connections). CloudWatch matches and
+  counts; only the matching line is quoted, with addresses and host names masked (and PostgreSQL's user@database). A log that
+  isn't exported is not downloaded: `rds_sources` says to export it. The patterns are the
+  engines' documented message texts and were not matched against real error lines.
+- **OS numbers, RDS** (0.14.0): with Enhanced Monitoring on, `rds_load` gets one more line, from
+  one Logs Insights query on `RDSOSMetrics`: on Linux engines the highest hourly CPU steal and I/O
+  wait, the most swapped out and the least free memory; on SQL Server the least available memory,
+  the most committed memory against its limit, and SQL Server's memory. Facts only, no finding.
+  Enhanced Monitoring off is now an item of `rds_sources`.
 - **Report channel:** a sweep posts only new, worse and cleared findings. Nothing changed, no post.
 - **Database health dashboard** (`dashboards/database_health.yaml`): open and critical findings,
   objects to fix, checks not run, findings per day; deadlocks this week, per day by database and
@@ -241,7 +276,11 @@ and regressions on PostgreSQL and MySQL.
   agent's role and its three sweeps like any install account; a run that starts there finds its own
   account named in `resources`, sees that it can't reach the databases, and stops at once with
   nothing written (a few turns a day). The account's Nudgebee role needs read access to RDS,
-  CloudWatch, CloudWatch Logs and Performance Insights (`ReadOnlyAccess` covers them).
+  CloudWatch, CloudWatch Logs (Logs Insights included) and Performance Insights (`ReadOnlyAccess`
+  covers them). For `rds_error_log`, export the engine's log to CloudWatch Logs (`error` for SQL
+  Server and MySQL, `postgresql` for PostgreSQL); for the OS line, turn on Enhanced Monitoring
+  (60 s is enough). Logs Insights bills by the data it reads: these queries read one day of one
+  instance's log and OS stream.
 - **Databases on Cloud SQL** (optional): set `resources`
   (`billing=gcp:prod-gcp:acme-prod:billing-mysql`: the Nudgebee GCP account's name as Nudgebee shows
   it, the project id, the instance id) and add that GCP account to the install, with cross-account

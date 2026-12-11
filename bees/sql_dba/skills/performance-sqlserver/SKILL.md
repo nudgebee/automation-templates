@@ -189,13 +189,35 @@ For a hash that has no note in `<bee_metrics>`; whose note there is more than 7 
 that regressed again); or, with `repos` set, any of: its note's `code` says `code agent not asked
 yet`; its note is from before the code agent (its `code` starts with none of the code agent's
 outcomes); its ask is due again; its ask has ended in a way its note's `code` doesn't show yet (the
-agent's "The code agent" section). Its note is written whole again, so run 1 and 2 for it too. At most **one per database and three per run**, largest `added_ms`
+agent's "The code agent" section); or its `regressions` entry in the plan is `too_recent`,
+`not_placed` or `baseline_thin` with `tries` 1 (below). Its note is written whole again, so run 1 and 2 for it too. At most **one per database and three per run**, largest `added_ms`
 first; the rest get theirs on a later run. Plan XML is read in one query only, for one plan (the
 indexes query in 2); everything else is plan ids, plan hashes and numbers.
 
-1. **Its plans and text** (one turn, both queries):
+1. **Its plans and text** (one turn, all three queries):
    - `SELECT p.plan_id, p.query_id, p.is_forced_plan, p.force_failure_count, p.last_force_failure_reason_desc, p.compatibility_level, CONVERT(varchar(20), p.query_plan_hash, 1) AS plan_hash, SUM(CASE WHEN i.start_time >= DATEADD(hour, -24, SYSDATETIMEOFFSET()) THEN rs.count_executions END) AS recent_n, CAST(SUM(CASE WHEN i.start_time >= DATEADD(hour, -24, SYSDATETIMEOFFSET()) THEN rs.avg_duration * rs.count_executions END) / NULLIF(SUM(CASE WHEN i.start_time >= DATEADD(hour, -24, SYSDATETIMEOFFSET()) THEN rs.count_executions END), 0) / 1000.0 AS decimal(18,3)) AS recent_avg_ms, SUM(CASE WHEN i.start_time < DATEADD(hour, -24, SYSDATETIMEOFFSET()) THEN rs.count_executions END) AS prior_n, CAST(SUM(CASE WHEN i.start_time < DATEADD(hour, -24, SYSDATETIMEOFFSET()) THEN rs.avg_duration * rs.count_executions END) / NULLIF(SUM(CASE WHEN i.start_time < DATEADD(hour, -24, SYSDATETIMEOFFSET()) THEN rs.count_executions END), 0) / 1000.0 AS decimal(18,3)) AS prior_avg_ms, MIN(p.initial_compile_start_time) AS first_compiled, MAX(p.last_execution_time) AS last_used FROM sys.query_store_plan p JOIN sys.query_store_query q ON q.query_id = p.query_id JOIN sys.query_store_runtime_stats rs ON rs.plan_id = p.plan_id JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = rs.runtime_stats_interval_id WHERE q.query_hash = <hash> AND i.start_time >= DATEADD(day, -8, SYSDATETIMEOFFSET()) GROUP BY p.plan_id, p.query_id, p.is_forced_plan, p.force_failure_count, p.last_force_failure_reason_desc, p.compatibility_level, p.query_plan_hash ORDER BY recent_n DESC OPTION (MAX_GRANT_PERCENT = 1)`
    - `SELECT TOP 1 LEFT(qt.query_sql_text, 400) AS query_text, OBJECT_SCHEMA_NAME(q.object_id) + '.' + OBJECT_NAME(q.object_id) AS module FROM sys.query_store_query q JOIN sys.query_store_query_text qt ON qt.query_text_id = q.query_text_id WHERE q.query_hash = <hash> ORDER BY q.last_execution_time DESC OPTION (MAX_GRANT_PERCENT = 1)`
+   - **When it got slow** (`slow_since`), unless the plan's `regressions` entry for this hash
+     (below) is frozen, in which case copy its `slow_since`, `case` and `around` and don't send
+     this query or the reads in 2 that depend on it:
+     `WITH r AS (SELECT CAST(SWITCHOFFSET(i.start_time, '+00:00') AS datetime2(0)) AS t, rs.count_executions AS n, rs.avg_duration * rs.count_executions AS total_us FROM sys.query_store_runtime_stats rs JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = rs.runtime_stats_interval_id JOIN sys.query_store_plan p ON p.plan_id = rs.plan_id JOIN sys.query_store_query q ON q.query_id = p.query_id WHERE q.query_hash = <hash> AND i.start_time >= DATEADD(day, -15, SYSDATETIMEOFFSET())), w AS (SELECT CAST(SWITCHOFFSET(DATEADD(day, -8, SYSDATETIMEOFFSET()), '+00:00') AS datetime2(0)) AS w0), base AS (SELECT SUM(r.n) AS base_n, SUM(r.total_us) / NULLIF(SUM(r.n), 0) / 1000.0 AS base_ms FROM r CROSS JOIN w WHERE r.t < w.w0), b AS (SELECT DATEADD(hour, DATEDIFF(hour, CAST('2000-01-01' AS datetime2(0)), r.t) / 6 * 6, CAST('2000-01-01' AS datetime2(0))) AS bucket, SUM(r.n) AS n, SUM(r.total_us) / NULLIF(SUM(r.n), 0) / 1000.0 AS avg_ms FROM r CROSS JOIN w WHERE r.t >= w.w0 GROUP BY DATEADD(hour, DATEDIFF(hour, CAST('2000-01-01' AS datetime2(0)), r.t) / 6 * 6, CAST('2000-01-01' AS datetime2(0))) HAVING SUM(r.n) >= 20), s AS (SELECT b.bucket, b.n, b.avg_ms, CASE WHEN base.base_n >= 20 AND b.avg_ms >= 2 * base.base_ms THEN 1 ELSE 0 END AS slow FROM b CROSS JOIN base), s2 AS (SELECT s.*, SUM(1 - s.slow) OVER (ORDER BY s.bucket ROWS UNBOUNDED PRECEDING) AS grp, MIN(s.bucket) OVER () AS first_bucket, MAX(s.bucket) OVER () AS last_bucket FROM s), isl AS (SELECT grp, MIN(bucket) AS start_bucket, MAX(bucket) AS end_bucket, COUNT(*) AS len, MIN(first_bucket) AS first_bucket, MIN(last_bucket) AS last_bucket FROM s2 WHERE slow = 1 GROUP BY grp), pick AS (SELECT TOP 1 isl.start_bucket AS bucket, s2.n, s2.avg_ms, isl.len, isl.end_bucket, isl.first_bucket, isl.last_bucket FROM isl JOIN s2 ON s2.bucket = isl.start_bucket ORDER BY isl.end_bucket DESC) SELECT base.base_n, CAST(base.base_ms AS decimal(18,3)) AS base_ms, CONVERT(varchar(19), pick.bucket, 126) + 'Z' AS slow_since, pick.n AS bucket_executions, CAST(pick.avg_ms AS decimal(18,3)) AS bucket_avg_ms, CASE WHEN base.base_n IS NULL OR base.base_n < 20 THEN 'baseline_thin' WHEN pick.bucket IS NULL THEN 'not_placed' WHEN pick.len = 1 AND pick.end_bucket = pick.last_bucket THEN 'too_recent' WHEN pick.len = 1 THEN 'not_placed' WHEN pick.bucket = pick.first_bucket THEN 'at_or_before' ELSE 'placed' END AS slow_case, CONVERT(varchar(19), DATEADD(hour, -24, pick.bucket), 126) + 'Z' AS window_start_utc, CONVERT(varchar(19), DATEADD(hour, 6, pick.bucket), 126) + 'Z' AS window_end_utc FROM base LEFT JOIN pick ON 1 = 1 OPTION (MAX_GRANT_PERCENT = 1)`
+     The query does every comparison; never place the time yourself. `slow_case`:
+     - `placed`: slow from `slow_since` (6-hour buckets, UTC 00/06/12/18): the start of the
+       latest run of two or more slow buckets in a row (buckets with under 20 executions are left
+       out). An earlier slow spell that ended is not it. The window for "around then" is
+       `window_start_utc` to `window_end_utc`, as returned.
+     - `at_or_before`: that run starts at the first bucket the last 8 days hold with 20 or more executions:
+       "slow at or before <slow_since>". Its window is unknown: the "around then" reads are not
+       sent.
+     - `too_recent`: only the newest bucket is slow, with no later one to confirm it: "slow in the
+       last 6 hours, not yet placed". No "around then" reads.
+     - `not_placed`: no slow bucket with 20 or more executions (a query that runs rarely, or whose
+       baseline is slow too), or the latest slow bucket stands alone before the newest (it came
+       and went): "slow since: not placed". No "around then" reads.
+     - `baseline_thin`: under 20 executions in the 7 days before the last 8 (or Query Store no
+       longer keeps them): "slow since: no baseline". No "around then" reads.
+     The baseline is the 7 days before the last 8, so a regression is never older than the 8 days
+     searched (`query_regression` clears after 7 days without a regressed day).
 2. **What changed** (one turn):
    - SQL Server's own advice, when it has any (2017 and later; often empty). It needs the
      database's compatibility level at 130 or more (JSON functions): when it fails, leave it out.
@@ -214,6 +236,31 @@ indexes query in 2); everything else is plan ids, plan hashes and numbers.
      - `table_exists` 0: the table is gone, renamed, or the login can't see it. Say which can't be
        told apart; don't advise recreating anything, and don't offer that plan to force.
      - No rows: the plan read no index of this database, or its XML is too deep to read.
+   - **Around then**, only when `slow_case` is `placed` (times are `window_start_utc` and
+     `window_end_utc` as returned; never work a time out yourself):
+     - schema changes on the tables the text names and its `module`:
+       `SELECT OBJECT_SCHEMA_NAME(object_id) + '.' + name AS object_name, type_desc, create_date, modify_date FROM sys.objects WHERE object_id IN (OBJECT_ID(N'<schema.table>'), ...)`.
+       A `create_date` or `modify_date` between the window's times: "<object> created / changed
+       at <time>" (creating, dropping or altering an index changes its table's `modify_date`). A
+       `modify_date` after the window: "<object> changed since, at <time>; a change inside the
+       window would be hidden" (the view keeps only the last change);
+     - the instance, with an `aws:` entry that passed cloud-rds's entry check:
+       `aws rds describe-events --region <region> --source-type db-instance --source-identifier <id> --start-time <window_start_utc> --end-time <window_end_utc> --query 'Events[].{time:Date,categories:EventCategories,message:Message}'`
+       with the entry's `account` (Aurora: `--source-type db-cluster --source-identifier <cluster id>`;
+       RDS keeps 14 days, an older window is "not kept"); with a `gcp:` entry that passed
+       cloud-sql's entry check:
+       `gcloud sql operations list --instance <instance> --project <project> --filter "startTime>=<window_start_utc> AND startTime<=<window_end_utc>" --format "table(operationType,status,startTime)" --verbosity=error`
+       with its `account`; no entry: "instance not read (no resources entry)";
+     - the callers connected **now** (at sweep time, not at `slow_since`):
+       `SELECT DISTINCT host_name, program_name FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND is_user_process = 1 AND login_name <> SUSER_SNAME()`
+       (this run's own login is left out: its sessions are the monitoring, not a caller).
+       A `host_name` shaped like a Kubernetes pod name gives the workload `<name>`:
+       `<name>-<hash>-<5 characters>` (a Deployment) or `<name>-<number>` (a StatefulSet); with `repos` not set, the `service_name` from 3 is one too. Then, in the
+       next turn, the deploys of those workloads in the window, as an aggregate (the tool keeps
+       only the latest event per key otherwise):
+       `events_execute` `SELECT subject_namespace, subject_name, subject_type, starts_at, COUNT(*) AS n FROM events WHERE aggregation_key = 'ConfigurationChange/KubernetesResource/Change' AND subject_name IN ('<workload>', ...) AND starts_at BETWEEN '<window_start_utc>' AND '<window_end_utc>' GROUP BY subject_namespace, subject_name, subject_type, starts_at ORDER BY starts_at LIMIT 10`.
+       The tool reads only this run's account and the last 30 days. No workload names: "callers
+       not identifiable from their sessions (the client sets host_name)".
 3. **The code.**
    - `module` from 1 is a procedure: that is the code in the database; name it in the evidence.
    - **With `repos` set**, the code agent finds the code: follow the agent's "The code agent"
@@ -221,7 +268,8 @@ indexes query in 2); everything else is plan ids, plan hashes and numbers.
      regressions on the database, at the end of the run. The evidence per query is its hash, its
      text (cut, every literal value replaced by `?`), the procedure, the plans and timings from 1,
      and what 2 found: statistics, SQL Server's recommendation, and any index the faster plan used
-     that is gone (its table and name).
+     that is gone (its table and name); and "slow since <slow_since>" (or the case's words) with
+     the "around then" lines.
    - **With `repos` not set**: `traces_execute`, the last 24 hours, SQL on `traces_view`: a
      database span's statement is in `endpoint` (there is no `db_statement` column). Spans whose
      `endpoint` matches (`ILIKE`) the query's main table and a distinctive part of its text, grouped
@@ -229,7 +277,11 @@ indexes query in 2); everything else is plan ids, plan hashes and numbers.
      `code not found (repos not set)`. A tool that fails or returns nothing has not answered.
 
 Write `{target, check: query_regression, subject: <hash>, detail, code, fix, links}`:
-- `detail`: the text (as read, cut); before and after, executions and average ms per window and
+- `detail`: first "Slow since <slow_since> UTC." (or the case's words, above), then "Around
+  then:" and one line per change with its time and source, or "Around then: nothing in <sources
+  read>"; and "Not read: <source and why>" for each source not read (the instance with no entry,
+  callers not identifiable, a call that failed). Always "around then", never "caused": a change
+  at the same time is a lead for a person, not the cause. Then the text (as read, cut); before and after, executions and average ms per window and
   per plan; whether the **plan shape** changed: the `plan_hash` carrying most of the last 24 hours
   differs from the one that carried the week before (a new plan id with the same plan hash is a
   recompile, not a new plan); statistics updated or heavily modified since the slowdown began, or
@@ -253,9 +305,27 @@ Write `{target, check: query_regression, subject: <hash>, detail, code, fix, lin
   - **The plan shape didn't change:** forcing can't help. Name what the evidence points at
     instead: statistics updated or stale on its tables, a jump in executions, rows or reads per
     call, or blocking (the deadlocks sweep's blocking notes on this database).
+  The `fix` below is decided by the plan, statistics and index evidence only; a change around
+  then is never a fix on its own.
 - `code`: from its ask in the plan (the agent's "The code agent" section), with the procedure when
   there is one; or the service and endpoint, or `code not found (repos not set)`, without `repos`.
 - `links`: the fix pull request when there is one, and any event from the event check.
+
+**The plan's `regressions` entry.** A note's `detail` is never given back to a later run, so the
+answer's `plan` keeps what a rewrite needs, under `regressions`, keyed `<target>/<hash>`:
+`{"slow_since": "<as returned, or empty>", "case": "<slow_case>", "around": ["<line>", ...], "read_at": "<this sweep's time>", "tries": <n>}`.
+- Written when the note is written for a new episode (no note in `<bee_metrics>`, or its note is
+  more than 7 days old), with `tries` 1.
+- **Frozen** when `case` is `placed` or `at_or_before`, or `tries` is 2: every later rewrite of
+  that note copies `slow_since`, `case` and `around` from the entry and sends neither the
+  `slow_since` query nor the "around then" reads.
+- `too_recent`, `not_placed` and `baseline_thin` with `tries` 1: write the note again on the next
+  performance sweep (it counts toward the three notes a run), sending the query again; store its
+  answer with `tries` 2, frozen from then on.
+- At most 3 `around` lines, each under 120 characters, and at most 10 entries: an 11th drops the
+  entry with the oldest `read_at`. An entry whose note in `<bee_metrics>` is more than 7 days old
+  is dropped. No entry for a hash (dropped, or a run that stopped early kept no plan): compute it
+  as for a new episode.
 
 If the run is near its end (about 35 turns used), stop writing notes and answer: the numbers
 matter more than a note, and a run that runs out of turns keeps neither.

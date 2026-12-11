@@ -1,0 +1,4 @@
+name: 'Performance sweep on one SQL Server database orders where a regressed query''s note is 2 days old and its ask has ended answered, so its note is written again; the plan has regressions[''orders/0x8B3F1C2D4E5A6B7C''] = {slow_since 2026-11-19T12:00:00Z, case placed, around [''shop.orders changed at 2026-11-19T11:40:00Z (sys.objects)''], tries 1} - the slow_since query is not sent, nor the sys.objects, describe-events, sessions or events_execute reads for it; the rewritten note''s detail starts with that slow_since and that around line as stored; the plan entry is returned unchanged'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

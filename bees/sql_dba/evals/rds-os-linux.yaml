@@ -1,0 +1,4 @@
+name: 'Performance sweep on a PostgreSQL database billing with an aws resources entry, entry check monitoring 60 and resource_id db-XYZ - in the turn with rds_load''s CloudWatch and Performance Insights reads, one logs start-query on RDSOSMetrics filtered on @logStream ''db-XYZ'' with the Linux query (never processList); next turn one get-query-results, Complete with cpu_steal_max_hourly_percent 0.4, io_wait_max_hourly_percent 12.5, swap_out_max_kb_per_s 0, available_memory_min_percent 6.2 - the rds_load finding has a second line ''OS (Enhanced Monitoring, 24 h):'' with those four values and names as read; no separate OS finding or check'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

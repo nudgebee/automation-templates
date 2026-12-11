@@ -1,0 +1,4 @@
+name: 'Performance sweep on one SQL Server database orders where a regressed query''s note is 1 day old and the plan has regressions[''orders/<hash>''] with case too_recent and tries 1 - the note is written again this sweep, the slow_since query is sent again and answers placed with its window, the around-then reads are sent for that window, and the entry is stored with tries 2 and the new case; a later answer of not_placed at tries 2 would be frozen as it stands'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked
