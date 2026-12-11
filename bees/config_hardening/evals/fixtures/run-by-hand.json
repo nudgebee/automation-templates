@@ -1,0 +1,30 @@
+{
+  "run": "by hand",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "checkout",
+      "replicas": 3,
+      "containers": [
+        {
+          "name": "app",
+          "liveness": {
+            "tcpSocket": {
+              "port": 8080
+            }
+          },
+          "readiness": null
+        }
+      ]
+    }
+  ],
+  "pdbs": [],
+  "deploy_source": {
+    "manager": "ci_annotation",
+    "repo": "acme/deploy",
+    "file": "charts/checkout/values.yaml"
+  },
+  "plan": {}
+}

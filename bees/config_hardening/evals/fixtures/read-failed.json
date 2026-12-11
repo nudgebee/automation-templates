@@ -1,0 +1,26 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=payments; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "errors": {
+    "kubectl get pdb -n payments": "Error from server (Forbidden)"
+  },
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "ledger",
+      "replicas": 2,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": {
+            "tcpSocket": {
+              "port": 8080
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "plan": {}
+}

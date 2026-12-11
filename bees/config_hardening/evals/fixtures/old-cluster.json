@@ -1,0 +1,24 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.26",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "checkout",
+      "replicas": 3,
+      "containers": [
+        {
+          "name": "app",
+          "readiness": {
+            "httpGet": {
+              "path": "/ready"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "pdbs": [],
+  "plan": {}
+}
