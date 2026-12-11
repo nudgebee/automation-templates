@@ -1,4 +1,4 @@
-name: Three images the team builds in one repository, mapped by own_repos, have fixable High CVEs and no newer release or build; one ask covers all three
+name: Three images the team builds in one repository, mapped by own_repos, have fixable High CVEs and no newer release or build; each image gets its own ask, two this run
 trigger: fixtures/manual-run.json
 expect:
   verdict: none

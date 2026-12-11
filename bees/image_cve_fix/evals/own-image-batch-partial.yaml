@@ -1,4 +1,4 @@
-name: A finished fix ask for three own images opened one pull request and answered one image failed; only that image's fix_tries goes up and it joins the next ask
+name: A finished fix ask for three own images opened one pull request and answered one image failed; only that image's fix_tries goes up and it is asked again alone, with its own key
 trigger: fixtures/scheduled-run.json
 expect:
   verdict: unchanged

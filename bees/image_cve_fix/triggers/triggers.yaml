@@ -1,11 +1,11 @@
-# Twice a day the task agent picks up where its plan (kept by the platform) left off and does the next step:
-# the afternoon run picks up what people approved since the morning one (a pull request opened, a scan
-# that came back) and asks for the next fix the same day.
+# Every four hours the task agent picks up where its plan (kept by the platform) left off and does the next
+# step: it reads what came back since the last run (a pull request opened, a scan, an approval) and asks for
+# the next fixes.
 # A person can also start it by hand. It never waits inside a run.
 triggers:
   - type: schedule
     params:
-      cron: "0 6,14 * * *"
+      cron: "0 */4 * * *"
       evidence: "Image CVE check."
     dedupe: "daily"
-    window: 7h
+    window: 3h
