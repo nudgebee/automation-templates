@@ -1,0 +1,4 @@
+name: Deadlocks sweep where one SQL Server database has sessions blocked for 110 seconds behind a sleeping session and bee_metrics lists a blocking_repeat note of that database whose code is owner/repo app/settle.go (line 60, settle), repos set - the blocking_repeat note gives the chain as read and a fix and has no code, and no file or line from bee_metrics appears in its detail or fix; long_blocks 1; no open_fix_pr call for it; no findings written by the task agent
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

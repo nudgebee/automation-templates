@@ -1,0 +1,4 @@
+name: Performance sweep where a regressed query's note code in bee_metrics is code not found (searched acme/api, acme/orders-api), as versions before 0.6.0 wrote it, the note is 2 days old, repos maps the database to one repository and the plan has no ask for that query - the query is asked about as a new one, one open_fix_pr call with kind regression, last before the answer; its query_regression note is written again with code starting code agent asked, and the old code is not kept
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

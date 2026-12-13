@@ -172,13 +172,16 @@ longer holds a lock wait or a slow statement back. Each subject is asked once pe
 - an ask in the plan that lists it covers it for that repository, whatever its state, except:
   - `not_here`: go on to the database's next repository; none left, no ask;
   - `capped` (the step's daily limit of pull requests was reached), `expired` (set to ask, and no
-    one approved in time) or `refused` (the automation was off): ask again 24 hours or more after
-    `asked_at`, in the same plan entry (same `plan_key`, new ids, new `asked_at`). Only `expired`
-    counts: `tries` + 1 for it, at most 3 tries in all. `capped` and `refused` leave `tries` as it
-    is and are asked again whatever its value, since an admin can turn the automation on, or the
-    limit resets, at any time (before 0.8.2 a refusal counted, so a `refused` entry at 3 is asked
-    again too). An entry with no `plan_key` (asked by a version before 0.7.0) gets one now, as
-    **The call** says;
+    one approved in time) or `refused` (the automation was off, or the platform refused the code
+    agent access to the repository, so it never started): ask again 24 hours or more after
+    `asked_at`, in the same plan entry (same `plan_key`, new ids, new `asked_at`, no `reason`), the
+    oldest due entry first. Only `expired` counts: `tries` + 1 for it, at most 3 tries in all.
+    `capped` and `refused` leave `tries` as it is and are asked again whatever its value, since an
+    admin can turn the automation on or give the access, or the limit resets, at any time (before
+    0.8.2 a refusal counted, so a `refused` entry at 3 is asked again too). When the refusal was for
+    access and the database has another repository this subject was not asked about in, ask there
+    instead of waiting. An entry with no `plan_key` (asked by a version before 0.7.0) gets one now,
+    as **The call** says;
 - a subject whose note in `<bee_metrics>` says `code agent asked` less than 24 hours ago while no
   ask in the plan lists it (the run that asked kept no plan): wait until 24 hours have passed.
 
@@ -225,8 +228,9 @@ instance names, logins or values from rows. It returns within a few minutes with
 `{target, repo, kind, plan_key, subjects, workflow_id, execution_id, asked_at, tries: 1, state: "asked", pr: "", code: ""}`.
 `asked_at` is this sweep's time as `<bee_metrics>` gives it, else the UTC time a query of this run
 returned (the gate's `read_at`); the 24-hour and 30-day rules compare with the same. Refused because
-the automation is off: `state: "refused"`. An error with no ids: record nothing and say so in
-`evidence`.
+the automation is off: `state: "refused"`, `reason: "automation off"`. Answered at once with
+ids, `FAILED` and an error: the state that **Reading the asks** gives that error. An error with no
+ids: record nothing and say so in `evidence`.
 
 **Reading the asks**, every scheduled deadlocks sweep: `workflow_execution_get` (`id` = `workflow_id`,
 `execution_id`) for each ask in state `asked`. The `fix` step's output has `status`, `pr_url`,
@@ -241,25 +245,48 @@ as `opened`, `execution_status` `no_op` as `none`, and anything else as `none` b
 - `status` `capped`: `capped`.
 - `status` `held` (the fix changes CI configuration, so it was not published): `failed`, with its
   `reason` in `evidence`.
-- `status` `none`: the code agent opened nothing. `answer.execution_status` `no_op`: `no_change`.
-  Its `answer` `message`, `pr_creation_reason`, `description` or `root_cause_analysis` says the
+- `status` `none`: the code agent opened nothing. `answer.execution_status` `no_op`: `no_change`;
+  when its text says an open pull request already makes this fix, `pr` = that pull request's link
+  (`https://github.com/<repo>/pull/<number>` when it gives only the number). Its `answer` `message`,
+  `pr_creation_reason`, `description` or `root_cause_analysis` says the
   statements are not in this repository, or that the analysis "may not be directly addressing" the
   request: `not_here`. Otherwise `failed`, with `reason` in `evidence`.
 - `FAILED` because "the approval was rejected": `declined`; because "no one approved this run in
   time": `expired`.
+- `FAILED` with an error that says `permission denied: this role has no`: `refused`, `reason: "no
+  access to the repository"`. The platform refused before the code agent started, so there is no
+  branch and no pull request, and the subject is still to be asked about. Give the error in `evidence`
+  as received: it says which access to which repository an admin has to give.
 - Anything else (`FAILED`, `CANCELED`, `TERMINATED`, `TIMED_OUT`): `failed`, and never asked again
   in that repository: the code agent may have pushed a branch you can't see. The error goes in
   `evidence`.
-- `code`, for `answered` and `no_change`: its `answer` `file_path`:`line_number` and each `citations`
-  entry's `file_path`:`line_start`, distinct, as `owner/repo path:line`, at most 5, joined by `, `.
+- Every `failed` entry, whatever made it one, keeps the first 100 characters of its reason or error
+  in its `reason`.
+- `code`, for `answered` and `no_change`: the place of each statement the code agent found, which is
+  each `answer` `citations` entry's `file_path`:`line_start`, or its `file_path` alone when
+  `line_start` is 0 or missing (the platform could not find that code on a line). An answer with no
+  `citations`: its `file_path` alone. Distinct, as `owner/repo path:line`, at most 5, joined by `, `.
+  A line comes from `citations` only, since the platform checks those against the code: never from
+  `line_number`, never from its text, and never one you worked out.
+
+**A `failed` ask from before 0.14.1** has an `execution_id` and no `reason`. Versions before 0.14.1
+kept a refused access as `failed`, so its subjects were never asked about again. In a scheduled
+deadlocks sweep, read its execution once more, with the open asks: the error above makes it
+`refused`, due like any other (24 hours after its `asked_at`). Any other error, or an execution that
+can't be read any more: it stays `failed`, with a `reason`, and is not read again.
 
 The performance sweep writes a `lock_wait_repeat` or `slow_sql` note's `code` from its plan entry, with the same
 outcomes (below). In the run where an ask ends, say so in `summary` and `evidence`: the pull request link for
 `answered`, the outcome otherwise. That is where a person learns there is a pull request to review.
 
-**A subject's note `code`**, from its ask, outcome first (a run sees only the start of a note's code):
+**A subject's note `code`**, from its ask, outcome first (a run sees only the start of a note's code).
+Only a `deadlock_repeat`, `query_regression`, `lock_wait_repeat` or `slow_sql` note has a `code`: no
+other subject is asked about, so a `blocking_repeat` or `deadlocks_repeat_any` note leaves it out,
+even when `<bee_metrics>` shows one for it. Never copy a file or line from `<bee_metrics>` into
+another note, a `detail` or a `fix`.
 - `answered`: `fix PR <pr> (asked for <n> subjects); <code>`, and the pull request in `links`;
-- `no_change`: `code agent: already avoided (<repo>); <code>`;
+- `no_change`: `code agent: already avoided (<repo>); <code>`, or with a `pr`:
+  `code agent: fix already open, <pr> (<repo>); <code>`, and the pull request in `links`;
 - `asked`: `code agent asked <asked_at> (<repo>)`. Only a new subject, a subject asked again (after
   `capped`, `expired` or `refused`), or one whose note is from before the code agent (below), is
   written this way: any other subject that already has a note
@@ -268,18 +295,19 @@ outcomes (below). In the run where an ask ends, say so in `summary` and `evidenc
   not asked yet (<repo>)`;
 - `declined`: `code agent ask declined (<repo>)`;
 - `capped`: `code agent asks again tomorrow (<repo>): daily pull request limit`;
-- `refused`: `code agent asks again tomorrow (<repo>): automation off`;
+- `refused`: `code agent asks again tomorrow (<repo>): <reason>` (`automation off` when it has none);
 - `not_here` in every repository: `code not found (code agent: not in <repo>, <repo>)`;
 - `failed`, or `expired` at 3 tries: `code agent failed (<repo>): look by hand`.
 
 **A note from before the code agent.** With `repos` set, a note whose `code` in `<bee_metrics>`
-starts with none of these outcomes (`fix PR`, `code agent`, `code not found`) was written before
-0.6.0, when the task agent named the lines itself, and its lines can be wrong (a service and
-endpoint written before `repos` was set counts too). Its subject counts as having no note: when it
-is read in this run, ask about it like a new subject unless an ask in the plan already lists it, and
-write its note again from its ask with the outcome above (`code agent asked …` while the ask waits,
-`code agent not asked yet …` when none could be made). The old code is never carried into the new
-note.
+starts with none of these outcomes (`fix PR`, `code agent`, `code not found (code agent`) was written
+before 0.6.0, when the task agent named the lines itself, and its lines can be wrong (a service and
+endpoint, or `code not found (repos not set)`, written before `repos` was set counts too). So does
+`code not found (searched …)`: the task agent searched, not the code agent. Its subject counts as
+having no note: when it is read in this run, ask about it like a new subject unless an ask in the
+plan already lists it, and write its note again from its ask with the outcome above (`code agent
+asked …` while the ask waits, `code agent not asked yet …` when none could be made). The old code is
+never carried into the new note.
 
 Write a subject's note again when it is read in this run and its ask has ended in a way the start
 of its note's `code` in `<bee_metrics>` doesn't show yet. Never say a pull request was opened unless

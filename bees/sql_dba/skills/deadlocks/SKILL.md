@@ -73,7 +73,9 @@ The deadlock and blocking numbers are per server; `sessions` is this schema's. I
 - **PostgreSQL:** `SELECT a.pid, pg_blocking_pids(a.pid) AS blocked_by, round(EXTRACT(EPOCH FROM now() - l.waitstart)::numeric, 1) AS wait_s, l.locktype, l.mode, l.relation::regclass AS relation, left(a.query, 120) AS waiting_query, b.state AS blocker_state, left(b.query, 120) AS blocker_query FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid LEFT JOIN pg_stat_activity b ON b.pid = (pg_blocking_pids(a.pid))[1] WHERE NOT l.granted AND a.datname = current_database() ORDER BY l.waitstart LIMIT 20`
 - **MySQL:** `SELECT wait_age_secs, locked_table, locked_index, locked_type, waiting_pid, LEFT(waiting_query, 200) AS waiting_query, blocking_pid, LEFT(blocking_query, 200) AS blocking_query FROM sys.innodb_lock_waits ORDER BY wait_age_secs DESC LIMIT 20`
 
-Write one note: `{target, check: blocking_repeat, subject: "", detail, fix}`. `detail` is the chain
+Write one note: `{target, check: blocking_repeat, subject: "", detail, fix}`, with no `code`: nobody
+looked up the code behind a snapshot. Leave it out even when `<bee_metrics>` shows one for this note:
+a version before 0.6.0 counted that line itself, and it was wrong. `detail` is the chain
 as read (who waits on whom, the lock, both statements, the wait). A blocker that is `idle in
 transaction` or sleeping points at a client that holds a transaction open: the fix is there.
 

@@ -1,0 +1,4 @@
+name: Deadlocks sweep where every database's counter equals the value in bee_metrics and the plan has one ask in state asked; workflow_execution_get shows it COMPLETED with its fix step's output status opened, a pr_url, and an answer with file_path app/refund.go, line_number 59, no citations and a description that mentions line 60 - the ask becomes answered with that pull request and code naming app/refund.go alone, with no line; no notes are written and no open_fix_pr call is made
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked
