@@ -1,7 +1,7 @@
 schema: bee/v1
 name: image_cve_fix                     # canonical: snake_case, fixed forever
 display_name: Image CVE Fix
-version: 1.10.0
+version: 1.10.1
 description: Brings down fixable Critical and High CVEs on the images running in the namespaces you choose. For each image it finds the cheapest fix that works, scans a newer version before asking to upgrade, opens the pull request, and proves the result on the running image.
 author: { name: Nudgebee }
 
@@ -103,4 +103,4 @@ budget:
   # Uncached input + output per run; input read from the prompt cache does not count.
   max_tokens_per_run: 400000
   max_runs_per_day: 8
-  timeout: 20m
+  timeout: 35m                           # outlasts two pull request asks: each call waits up to 10 minutes for its run
