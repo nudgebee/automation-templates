@@ -20,8 +20,8 @@ What changed since v0.5:
     names or row values reach it or the pull request.
   - Each pattern or query is asked about once per repository, one ask at a time per database and
     repository, at most 10 patterns per ask. An ask that hit the daily pull request limit, or one set
-    to ask that nobody approved in time, is asked again a day later, at most 3 times; a declined or
-    failed one is not.
+    to ask that nobody approved in time, is asked again a day later, at most 3 times; one the
+    platform refused is asked again a day later until it gets through; a declined or failed one is not.
   - The run that reads the answer puts the pull request link in its summary. The pattern's note
     names the files and lines the code agent found and links the pull request, from the next sweep
     that reads the pattern. One pull request can be asked for several patterns; the note says how
@@ -51,6 +51,20 @@ What changed since v0.5:
   one (regressions within the sweep's three per run): its pattern is asked about, and until the
   answer the note says `code agent asked` or `code agent not asked yet` instead of the old line.
   Without `repos`, nothing changes.
+- **Every line in a note comes from the code agent** (0.14.1, #46115), closing what 0.6.3 left:
+  - a "Blocking repeats" note names no file or line. Nobody looks up the code behind a blocking
+    snapshot, but each run copied the line an old version had counted (`app/settle.go:60`, a closing
+    brace) into the new note;
+  - an ask the platform refused before the code agent started (the task agent had no access to the
+    repository) is asked again a day later, like one refused because the automation was off. It was
+    kept as failed, so its pattern said "look by hand" for good. Asks that earlier versions kept as
+    failed are read once more, and those that were refused this way are asked again;
+  - `code not found (searched …)`, which versions before 0.6.0 wrote, counts as an old note, so the
+    query is asked about;
+  - a note lists every place the code agent cited, each with the line the platform found that code
+    on, or the file alone when it could not or the code agent cited none. A platform that doesn't
+    pass on the citations of a fix gives the file alone. A pattern whose fix is already in an open pull request
+    links that pull request.
 
 ## v0.5
 What changed since v0.4:

@@ -10,7 +10,7 @@ summary: Ask the code agent to find the code behind repeating deadlocks, a regre
 slug: sql_dba__open_fix_pr
 name: "Open a database fix pull request"
 description: "Gives the code agent one database's repeating deadlock patterns, regressed queries, lock waits or slow statement and what the SQL DBA task agent read about them, lets it find the code that runs them in one repository and choose the smallest safe fix, and opens one pull request, or answers why nothing should change."
-version: 1.3.0
+version: 1.3.1
 definition:
   version: "v1"
   inputs:
@@ -57,7 +57,7 @@ definition:
 
           Rules: change only the code that sends these statements and what it needs (its tests, a new migration for an index); never CI workflow files; never drop or rewrite a table; keep the behaviour the same apart from the fix; one pull request. Verify what you can in the workspace (it builds, its tests pass) and tell the reviewer how to confirm the fix in production (the deadlock pattern, the slow query, the slow statement or the lock wait no longer appears).
           Pull request title: what changed and why, naming the tables. Body: the pattern in short (tables, statements as code writes them, the lock order), the options you weighed, your choice and why, and how to verify; never a literal value, hostname, instance or database name, or credential.
-          In your findings, cite the place of each statement you found: its file, the line `grep -n` prints for it in the workspace (never a line you counted), and its function.
+          In your analysis, fill `citations` with one entry for each place in the code that sends one of these statements, every place and not only the one you change: `file_path`, `line_start` (the line `grep -n` prints for it before any change, never a line you counted), `snippet` (that one line, copied exactly as the file has it) and `note` (its function).
       timeout: "28m"
   output:
     result: '{{ Tasks.fix.output.status }}'
