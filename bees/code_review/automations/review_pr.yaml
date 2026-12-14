@@ -45,7 +45,7 @@ definition:
         repo: "{{ Inputs.repo }}"
         pr_number: "{{ Inputs.pr_number }}"
         commit_id: "{{ Tasks['pull'].output.head_sha }}"
-        body: "This pull request changes {{ Tasks['pull'].output.additions + Tasks['pull'].output.deletions }} lines, more than the {{ Inputs.max_lines | default(10000) }} a review covers. Split it, or ask for one focus at a time on a smaller part."
+        body: "This pull request changes {{ (Tasks['pull'].output.additions + Tasks['pull'].output.deletions) | int }} lines, more than the {{ Inputs.max_lines | default(10000) | int }} a review covers. Split it, or ask for one focus at a time on a smaller part."
     - id: review
       type: llm.code_review
       depends_on: [pull]
