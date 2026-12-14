@@ -29,7 +29,7 @@ Use those values only.
 ## Which sweep
 The run message says which:
 - **Hygiene sweep** (daily): preflight, then hygiene, on every database.
-- **Deadlocks sweep** (every six hours): preflight, then deadlocks, on every database.
+- **Deadlocks sweep** (every twelve hours): preflight, then deadlocks, on every database.
 - **Performance sweep** (daily): preflight, then the engine's performance skill, on every
   database: performance-sqlserver, performance-postgres or performance-mysql.
 - **A run by hand or from chat** (neither line): do what the person asked; with no request, the

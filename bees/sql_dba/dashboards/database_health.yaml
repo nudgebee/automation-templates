@@ -140,7 +140,7 @@ definition:
             limit: 500
     - id: 10
       title: Deadlocks per day, by database
-      description: PostgreSQL and MySQL, from each engine's deadlock counter, checked every six hours. A day with no bar had none. SQL Server isn't counted here (its counter is the whole server's); its deadlocks show by pattern in Deadlock patterns per day and as findings per database.
+      description: PostgreSQL and MySQL, from each engine's deadlock counter, checked every twelve hours. A day with no bar had none. SQL Server isn't counted here (its counter is the whole server's); its deadlocks show by pattern in Deadlock patterns per day and as findings per database.
       type: bar
       datasource: nudgebee
       grid_pos: { x: 6, y: 30, w: 6, h: 8 }
@@ -170,7 +170,7 @@ definition:
             limit: 500
     - id: 12
       title: Blocked seconds, by database
-      description: How long sessions blocked on a lock had waited when the task agent looked, every six hours; the day's last reading. A finding opens when two sweeps in 7 days see a session blocked for 30s or more.
+      description: How long sessions blocked on a lock had waited when the task agent looked, every twelve hours; the day's last reading. A finding opens when two sweeps in 7 days see a session blocked for 30s or more.
       type: timeseries
       datasource: nudgebee
       grid_pos: { x: 0, y: 46, w: 12, h: 8 }
@@ -230,7 +230,7 @@ definition:
             limit: 500
     - id: 16
       title: Connections, by database
-      description: Clients connected to each database when the task agent looked, every six hours; the day's average of those readings. The task agent is learning each database's usual range from these; no finding opens on them yet.
+      description: Clients connected to each database when the task agent looked, every twelve hours; the day's average of those readings. The task agent is learning each database's usual range from these; no finding opens on them yet.
       type: timeseries
       datasource: nudgebee
       grid_pos: { x: 0, y: 78, w: 6, h: 8 }
