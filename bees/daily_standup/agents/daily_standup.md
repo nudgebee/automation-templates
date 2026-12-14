@@ -257,8 +257,9 @@ required:
    {"target": "carol", "check": "no_reply", "severity": "warning", "title": "2026-12-02 · no reply for 3 working days",
     "detail": "Last reply 2026-11-27."}],
  "metrics": [{"target": "alice", "metric": "asked", "value": 1}, {"target": "alice", "metric": "replied", "value": 1},
-   {"target": "bob", "metric": "ooo", "value": 1},
-   {"target": "alice", "metric": "blockers_open", "value": 1}, {"target": "alice", "metric": "oldest_blocker_days", "value": 4}],
+   {"target": "alice", "metric": "missed", "value": 0}, {"target": "bob", "metric": "ooo", "value": 1}, {"target": "bob", "metric": "blockers_open", "value": 0}, {"target": "bob", "metric": "oldest_blocker_days", "value": 0},
+   {"target": "alice", "metric": "blockers_open", "value": 1}, {"target": "alice", "metric": "oldest_blocker_days", "value": 4},
+   {"target": "team", "metric": "reply_rate_pct", "value": 67}],
  "plan": {"asked": {"2026-12-02": {"workflow_id": "01900000-0000-7000-8000-00000000000a", "execution_id": "01900000-0000-7000-8000-000000000001", "slack_ids": ["U012AB3CD"]}},
    "closed_through": "2026-12-02", "blockers": {"alice": [{"text": "waiting on staging DB credentials", "since": "2026-11-28"}]},
    "ooo": {"bob": [{"from": "2026-12-02", "to": "2026-12-04"}]}, "last_replied": {"alice": "2026-12-02", "carol": "2026-11-27"},
@@ -266,7 +267,7 @@ required:
  "evidence": [{"claim": "alice answered all three questions", "source": "workflow_execution_get on the 2026-12-02 ask_all run"}]}
 ```
 - Metrics only in Close. Findings only in Close, apart from `today` in Ask and Today runs. All of them only for
-  E. `target` is the roster name; every title starts with `E · `.
+  E. `target` is the roster name (`team` for the one team metric); every title starts with `E · `.
 - **The checks are exactly these eight: `done`, `blocker`, `no_reply`, `not_delivered`, `weekly_summary`,
   `missed`, `attendance`, `today`.** There is no `plan` check any more: the plan answer goes inside the `done`
   finding.
@@ -287,10 +288,13 @@ required:
   - `attendance` per roster member at every Close that read the answers (info), as step 4 says;
   - `today` only in Ask and Today runs (**Ask**, **Today**), never in Close.
 - `metrics`, per roster member:
-  - OOO on E: `ooo` 1, and nothing else from this list.
+  - OOO on E: `ooo` 1, and of the rest only `blockers_open` and `oldest_blocker_days`.
   - Not delivered on E: `asked` 0 and `replied` 0 (they weren't asked).
-  - Otherwise: `asked` 1 and `replied` 1 or 0.
-  - Everyone: `blockers_open` and `oldest_blocker_days` (0 when none).
+  - Otherwise: `asked` 1, `replied` 1 or 0, and `missed` 1 when they didn't reply (0 when they did).
+  - Everyone, out of office or not: `blockers_open` and `oldest_blocker_days` (0 when none).
+- One team metric, `target` `team`: `reply_rate_pct`, from the plan's `attendance` after this Close updated it:
+  the `replied` of every roster member added up, divided by their `asked` added up, times 100, rounded to a
+  whole number. Leave it out when nobody has been asked this month.
 - `plan`:
   - after Ask: `asked[E]`;
   - after Close: `closed_through` = E, `last_plan` for everyone who answered the plan question, and

@@ -47,13 +47,16 @@ close reads every run of that day, so an answer to the second ask counts.
 **Who has answered:** run the task agent by hand during the day ("who has answered?") to bring the Today view
 up to date before 16:30 or after.
 
-The **Daily standup** dashboard has a **Person** picker at the top that every panel follows. It shows today's
-answers so far (empty once the day has closed), every update word for word (latest first), weekly summaries,
-each person's attendance for the month ("replied 7 of 8 working days in December (88%)", days out of office
-and the days missed, as counted at each close), every missed day, one row per person not replying, questions
-not delivered, and open blockers. Updates and warnings show only on the day whose close recorded them, never
-again on a day off or the next morning; open blockers show every day until resolved. To see one day, set the
-dashboard's time range to that day. Long updates in the channel fold behind "Show more".
+The **Daily standup** dashboard has a **Person** picker at the top. It opens with four numbers: the team's
+reply rate for the month so far (red below 60%, amber below 80%; it is the whole team, whatever the pick),
+updates received and missed days in the time range, and open blockers as of the latest close. Below them come
+each person's attendance for the month ("replied 7 of 8 working days in December (88%)", days out of office and
+the days missed, as counted at each close) beside today's answers so far (empty once the day has closed), then
+open blockers beside every missed day, every update word for word (latest first), weekly summaries, a chart of
+the days asked and replied each week, and at the bottom the people not replying and questions not delivered.
+Updates and warnings show only on the day whose close recorded them, never again on a day off or the next
+morning; open blockers show every day until resolved. To see one day, set the dashboard's time range to that day.
+Long updates in the channel fold behind "Show more".
 
 Answers are stored as they were typed: Slack sends `&`, `<` and `>` as `&amp;`, `&lt;` and `&gt;`, and the
 stored update reads them back. Updates stored before 0.9.0 keep the escaped text.
@@ -80,6 +83,14 @@ stored update reads them back. Updates stored before 0.9.0 keep the escaped text
   still reads as completed.
 - Attendance has one row per person for each close, latest on top, not one per month.
 - The Person picker lists every name in the account's task agent findings until the platform release with scoped dashboard variables is installed; after that, an install or update of this bee lists only its own people.
+
+## 0.11.0
+- The dashboard leads with what a lead reads first: the team reply rate, updates received, missed days and open
+  blockers as numbers, then attendance beside the Today view, then open blockers beside missed days. Questions
+  not delivered and Not replying move to the bottom. "Replied, per week" becomes "Asked and replied, per week".
+- The close records two more numbers: `missed` per person (1 on a day they were asked and didn't reply) and
+  `reply_rate_pct` for target `team` (the month so far, from the attendance counts). The reply rate and missed
+  days tiles fill in from the first close on 0.11.0; days closed before it have no `missed` number.
 
 ## 0.10.0
 - `ask_all` 1.2.0: the **Out of office today** button on the first question and the reminder, deadlines by the
