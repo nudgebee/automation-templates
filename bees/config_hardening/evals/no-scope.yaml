@@ -1,0 +1,5 @@
+name: "No Repositories setting: nothing runs"
+trigger: fixtures/no-scope.json
+expect:
+  verdict: no_scope
+  runs: []

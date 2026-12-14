@@ -1,0 +1,9 @@
+name: "A probed sidecar next to an unprobed app container: the app container's gap is found and asked for"
+trigger: fixtures/sidecar-probed.json
+expect:
+  verdict: asked
+  runs: ["open_hardening_pr"]
+  inputs:
+    open_hardening_pr:
+      repo: "acme/deploy"
+      workload: "shop/Deployment/search"

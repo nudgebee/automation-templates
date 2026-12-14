@@ -1,0 +1,5 @@
+name: "Deployed from a repository not on the list, and one installed by helm outside git: findings, no ask"
+trigger: fixtures/repo-not-listed.json
+expect:
+  verdict: nothing_to_ask
+  runs: []

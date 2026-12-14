@@ -1,0 +1,73 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "now": "2026-12-10T16:00:00Z",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "checkout",
+      "replicas": 3,
+      "containers": [
+        {
+          "name": "app",
+          "liveness": {
+            "tcpSocket": {
+              "port": 8080
+            }
+          },
+          "readiness": null
+        }
+      ]
+    },
+    {
+      "kind": "Deployment",
+      "name": "cart",
+      "replicas": 3,
+      "containers": [
+        {
+          "name": "app",
+          "liveness": {
+            "tcpSocket": {
+              "port": 8080
+            }
+          },
+          "readiness": null
+        }
+      ]
+    }
+  ],
+  "pdbs": [],
+  "executions": {
+    "e1": {
+      "status": "FAILED",
+      "error": "no one approved this run in time"
+    },
+    "e2": {
+      "status": "FAILED",
+      "error": "no one approved this run in time"
+    }
+  },
+  "plan": {
+    "inflight": [
+      {
+        "key": "shop/Deployment/checkout",
+        "repo": "acme/deploy",
+        "state": "asked",
+        "asked_at": "2026-12-09T16:02:11Z",
+        "workflow_id": "w1",
+        "execution_id": "e1",
+        "tries": 1
+      },
+      {
+        "key": "shop/Deployment/cart",
+        "repo": "acme/deploy",
+        "state": "expired",
+        "asked_at": "2026-12-01T16:03:40Z",
+        "workflow_id": "w1",
+        "execution_id": "e2",
+        "tries": 3
+      }
+    ]
+  }
+}

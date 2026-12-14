@@ -1,0 +1,10 @@
+name: "A StatefulSet with 3 replicas and no PodDisruptionBudget: a PodDisruptionBudget, no readiness probe"
+trigger: fixtures/statefulset-pdb-only.json
+expect:
+  verdict: asked
+  runs: ["open_hardening_pr"]
+  inputs:
+    open_hardening_pr:
+      repo: "acme/deploy"
+      workload: "data/StatefulSet/kafka"
+      readiness_yaml: ""

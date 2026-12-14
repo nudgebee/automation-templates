@@ -1,0 +1,5 @@
+name: "A merged readiness probe that leaves pods not Ready: a critical finding naming the pull request, with 'after'"
+trigger: fixtures/merged-regressed.json
+expect:
+  verdict: nothing_to_ask
+  runs: []

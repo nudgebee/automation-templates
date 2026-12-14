@@ -1,0 +1,5 @@
+name: "The code agent's answer links a pull request in another repository: a critical finding"
+trigger: fixtures/off-list-pr.json
+expect:
+  verdict: nothing_to_ask
+  runs: []

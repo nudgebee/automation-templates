@@ -1,0 +1,41 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "cart",
+      "replicas": 1,
+      "containers": [
+        {
+          "name": "app",
+          "ports": [
+            {
+              "name": "http",
+              "containerPort": 8080
+            }
+          ],
+          "liveness": null,
+          "readiness": null
+        }
+      ]
+    }
+  ],
+  "pdbs": [],
+  "services": [
+    {
+      "name": "cart",
+      "selector": {
+        "app": "cart"
+      },
+      "targetPort": "http"
+    }
+  ],
+  "deploy_source": {
+    "manager": "ci_annotation",
+    "repo": "acme/deploy",
+    "file": "charts/cart/values.yaml"
+  },
+  "plan": {}
+}

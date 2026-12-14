@@ -1,0 +1,5 @@
+name: "An ask nobody answered: not asked again for 7 days, and after 3 tries never again"
+trigger: fixtures/expired-ask.json
+expect:
+  verdict: nothing_to_ask
+  runs: []

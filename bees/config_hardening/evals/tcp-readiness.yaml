@@ -1,0 +1,9 @@
+name: "No liveness probe, a Service targeting port http: a tcpSocket readiness probe with a 3s timeout"
+trigger: fixtures/tcp-readiness.json
+expect:
+  verdict: asked
+  runs: ["open_hardening_pr"]
+  inputs:
+    open_hardening_pr:
+      repo: "acme/deploy"
+      workload: "shop/Deployment/cart"

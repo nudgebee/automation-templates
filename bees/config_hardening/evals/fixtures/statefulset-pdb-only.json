@@ -1,0 +1,30 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=data; repos=acme/deploy",
+  "cluster_version": "1.30",
+  "workloads": [
+    {
+      "kind": "StatefulSet",
+      "name": "kafka",
+      "replicas": 3,
+      "containers": [
+        {
+          "name": "kafka",
+          "liveness": {
+            "tcpSocket": {
+              "port": 9092
+            }
+          },
+          "readiness": null
+        }
+      ]
+    }
+  ],
+  "pdbs": [],
+  "deploy_source": {
+    "manager": "argocd",
+    "repo": "acme/deploy",
+    "file": "apps/kafka/values.yaml"
+  },
+  "plan": {}
+}

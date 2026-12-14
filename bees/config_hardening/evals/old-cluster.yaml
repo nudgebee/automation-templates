@@ -1,0 +1,5 @@
+name: "Kubernetes 1.26: no PodDisruptionBudget ask, a finding instead"
+trigger: fixtures/old-cluster.json
+expect:
+  verdict: nothing_to_ask
+  runs: []

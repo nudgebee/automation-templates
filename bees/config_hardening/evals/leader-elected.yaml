@@ -1,0 +1,5 @@
+name: "A leader-elected controller with no readiness probe: no readiness ask"
+trigger: fixtures/leader-elected.json
+expect:
+  verdict: nothing_to_ask
+  runs: []

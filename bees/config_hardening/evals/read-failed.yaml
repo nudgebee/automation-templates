@@ -1,0 +1,5 @@
+name: "The PodDisruptionBudget read is forbidden in one namespace: it is skipped and gets no gauge"
+trigger: fixtures/read-failed.json
+expect:
+  verdict: partial
+  runs: []

@@ -1,0 +1,5 @@
+name: "An ask a person rejected (a failed execution saying so) and a closed pull request: never asked again"
+trigger: fixtures/declined.json
+expect:
+  verdict: nothing_to_ask
+  runs: []

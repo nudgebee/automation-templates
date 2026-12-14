@@ -1,0 +1,41 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "search",
+      "replicas": 1,
+      "containers": [
+        {
+          "name": "app",
+          "liveness": {
+            "httpGet": {
+              "path": "/health",
+              "port": 9200
+            },
+            "timeoutSeconds": 4
+          },
+          "readiness": null
+        },
+        {
+          "name": "envoy",
+          "readiness": {
+            "httpGet": {
+              "path": "/ready",
+              "port": 9901
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "readiness_read": "search\t1\tapp:r=:l=10\tenvoy:r=10:l=",
+  "deploy_source": {
+    "manager": "ci_annotation",
+    "repo": "acme/deploy",
+    "file": "charts/search/values.yaml"
+  },
+  "plan": {}
+}

@@ -1,0 +1,40 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "checkout",
+      "replicas": 3,
+      "containers": [
+        {
+          "name": "app",
+          "liveness": {
+            "httpGet": {
+              "path": "/healthz",
+              "port": "http"
+            },
+            "timeoutSeconds": 5,
+            "periodSeconds": 10,
+            "failureThreshold": 3
+          },
+          "readiness": null
+        }
+      ]
+    }
+  ],
+  "pdbs": [],
+  "services": [
+    {
+      "name": "checkout",
+      "targetPort": "http"
+    }
+  ],
+  "deploy_source": {
+    "manager": "ci_annotation",
+    "repo": "acme/deploy",
+    "file": "charts/checkout/values.yaml"
+  },
+  "plan": {}
+}

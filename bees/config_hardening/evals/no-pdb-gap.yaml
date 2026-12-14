@@ -1,0 +1,5 @@
+name: "One replica, a Deployment already covered by a PodDisruptionBudget, and a canary sharing labels: no ask"
+trigger: fixtures/no-pdb-gap.json
+expect:
+  verdict: nothing_to_ask
+  runs: []

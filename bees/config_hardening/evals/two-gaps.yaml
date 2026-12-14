@@ -1,0 +1,9 @@
+name: "A Deployment with 3 replicas, no PodDisruptionBudget and only a liveness probe: one ask with both blocks"
+trigger: fixtures/two-gaps.json
+expect:
+  verdict: asked
+  runs: ["open_hardening_pr"]
+  inputs:
+    open_hardening_pr:
+      repo: "acme/deploy"
+      workload: "shop/Deployment/checkout"

@@ -1,0 +1,29 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=ops; repos=acme/deploy",
+  "cluster_version": "1.29",
+  "workloads": [
+    {
+      "kind": "Deployment",
+      "name": "operator",
+      "replicas": 1,
+      "containers": [
+        {
+          "name": "manager",
+          "args": [
+            "--leader-elect"
+          ],
+          "liveness": {
+            "httpGet": {
+              "path": "/healthz",
+              "port": 8081
+            }
+          },
+          "readiness": null
+        }
+      ]
+    }
+  ],
+  "pdbs": [],
+  "plan": {}
+}

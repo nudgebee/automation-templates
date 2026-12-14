@@ -1,0 +1,11 @@
+# Once a day, after Nudgebee's daily refresh of configuration findings (14:00 UTC), the task agent picks up where its
+# plan left off: reads what people approved, checks merged fixes on the cluster, and asks for up to two more.
+# A person can also start it by hand: that run reports what it finds and asks for nothing.
+triggers:
+  - name: daily
+    type: schedule
+    params:
+      cron: "0 16 * * *"
+      evidence: "Config hardening check."
+    dedupe: "daily"
+    window: 20h

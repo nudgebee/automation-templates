@@ -1,0 +1,5 @@
+{
+  "run": "scheduled",
+  "settings": "namespaces=shop; repos=",
+  "plan": {}
+}
