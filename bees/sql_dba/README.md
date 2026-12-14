@@ -65,6 +65,13 @@ What changed since v0.5:
     on, or the file alone when it could not or the code agent cited none. A platform that doesn't
     pass on the citations of a fix gives the file alone. A pattern whose fix is already in an open pull request
     links that pull request.
+- **Schedules skip an account where nothing changed** (0.15.0): on an account in the install only
+  to read RDS or Cloud SQL, every run answers that there is nothing to check there. After three
+  such runs of a sweep, its later ticks on that account are skipped, and Activity shows one
+  skipped row with the reason. The next tick runs in full when a setting, the account, the
+  integrations picked for it or a database integration it can use changes, and at least once a
+  week. Run now still runs, and one that finds work there starts the schedule again. Accounts that
+  hold the databases run every tick, as before. Needs a server with the trigger `settle` field.
 
 ## v0.5
 What changed since v0.4:
@@ -289,7 +296,9 @@ and regressions on PostgreSQL and MySQL.
   account to the install, with cross-account access on for the tenant. The account gets the task
   agent's role and its three sweeps like any install account; a run that starts there finds its own
   account named in `resources`, sees that it can't reach the databases, and stops at once with
-  nothing written (a few turns a day). The account's Nudgebee role needs read access to RDS,
+  nothing written. After three such runs of a sweep, its later ticks on that account are skipped
+  until a setting, the account or a database integration it can use changes, with one full run a
+  week; Run now still runs. The account's Nudgebee role needs read access to RDS,
   CloudWatch, CloudWatch Logs (Logs Insights included) and Performance Insights (`ReadOnlyAccess`
   covers them). For `rds_error_log`, export the engine's log to CloudWatch Logs (`error` for SQL
   Server and MySQL, `postgresql` for PostgreSQL); for the OS line, turn on Enhanced Monitoring
@@ -300,7 +309,8 @@ and regressions on PostgreSQL and MySQL.
   it, the project id, the instance id) and add that GCP account to the install, with cross-account
   access on for the tenant. An account name holding `:` or `,` can't be used in an entry: rename
   the account. As with RDS, the account gets the task agent's three sweeps, and a run that starts
-  there stops at once with nothing written. Its service account needs `roles/cloudsql.viewer` and
+  there stops at once with nothing written; after three such runs its schedules skip it the same
+  way. Its service account needs `roles/cloudsql.viewer` and
   `roles/logging.viewer`.
 - **Query Store on** for each SQL Server database the performance sweep should read
   (`ALTER DATABASE ... SET QUERY_STORE = ON`); the hygiene sweep flags those where it's off.
