@@ -7,11 +7,11 @@ triggers:
       evidence: "Hygiene sweep: preflight and the daily hygiene checks on every database."
     dedupe: "daily-a"
     window: 20h
-  # Every six hours, off the hygiene hour. Most runs stop at the counter gate: a few turns.
+  # Every twelve hours, off the hygiene hour. Most runs stop at the counter gate: a few turns.
   - name: deadlocks
     type: schedule
     params:
-      cron: "30 */6 * * *"
+      cron: "30 */12 * * *"
       evidence: "Deadlocks sweep: preflight, the deadlock counter gate and the blocking snapshot on every database; deadlock patterns only where the counter moved."
     dedupe: "deadlocks"
     window: 5h

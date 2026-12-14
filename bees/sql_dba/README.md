@@ -1,6 +1,6 @@
 # SQL DBA
 
-Checks SQL Server, PostgreSQL and MySQL databases the way a DBA would: daily hygiene, every six
+Checks SQL Server, PostgreSQL and MySQL databases the way a DBA would: daily hygiene, every twelve
 hours the deadlocks and blocking that repeat, and every day on SQL Server the waits, the top
 queries, the critical queries over time and the queries that got slower, with the code behind them. Findings live on the task agent's
 page; the team hears about them in the report channel only when something changed. Every fix is a
@@ -125,7 +125,7 @@ What changed since v0.4:
   `max_connections` less the kept slots, MySQL `Threads_connected` against `max_connections`, SQL
   Server user sessions against `user connections` (once per server; nothing to judge when no limit
   is set). Warning at 80%, critical at 95%.
-- **Usual-range readings:** connections per database every six hours (every engine), and each SQL
+- **Usual-range readings:** connections per database every twelve hours (every engine), and each SQL
   Server database's CPU and query waits over the last 24 hours (Query Store). They are levels, not
   running totals, so a missed sweep doesn't look like a spike. No finding opens on them yet: the
   platform's baseline rule has no floor (a quiet database going from 1 session to 2 would open
@@ -150,7 +150,7 @@ What changed since v0.4:
     version, Resource Governor, and each database's Enterprise features, marked where Standard
     allows them. These are facts for a review, not a
     recommendation; the saving is the platform's to work out.
-- **Deadlocks sweep, every six hours** (`skills/deadlocks`):
+- **Deadlocks sweep, every twelve hours** (`skills/deadlocks`):
   - reads each engine's deadlock counter and how long blocked sessions have waited. When the
     counter has not moved since the last sweep, the run stops there: a few turns;
   - when it moved, reads the deadlocks themselves (SQL Server `system_health`; PostgreSQL and
