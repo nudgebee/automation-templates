@@ -1,8 +1,8 @@
 schema: bee/v1
 name: sql_dba                            # canonical: snake_case, fixed forever
-display_name: SQL DBA Bee
-version: 0.5.0
-description: Checks your SQL Server, PostgreSQL and MySQL databases the way a DBA would - daily hygiene with index advice from the workload, every six hours the deadlocks and blocking that repeat, and every day on SQL Server the waits, top queries, critical queries and regressions, with the code behind them. Findings live on the Bee page; the team hears about them only when something changed.
+display_name: SQL DBA
+version: 0.14.4
+description: Checks your SQL Server, PostgreSQL and MySQL databases the way a DBA would - daily hygiene with index advice from the workload and how full each connection limit is, every twelve hours the deadlocks and blocking that repeat, and every day the top statements on every engine and, on SQL Server, the waits, critical queries and regressions, with the code behind them, and for a query that got slower, when it got slow and what changed around then. On SQL Server, also the serious errors system_health recorded. For databases on RDS, also the instance's events, replica lag, exported error log, load, Enhanced Monitoring OS numbers and Performance Insights top statements, read through its AWS account; for databases on Cloud SQL, the instance's state, incidents, scheduled maintenance, recovery settings and deadlock logs, read through its GCP account. Findings live on the task agent's page; the team hears about them only when something changed.
 author: { name: Nudgebee }
 
 install:
@@ -26,9 +26,9 @@ integrations:
     why: Reads MySQL performance_schema and sys with a read-only login (SELECT, PROCESS).
   - id: code
     types: [github]
-    access: read
+    access: write
     required: false
-    why: Reads the repositories in `repos` to name the code behind a repeating deadlock or a regressed query.
+    why: The code agent finds the code behind a repeating deadlock or a regressed query in a repository from `repos`, and opens one pull request with the fix, without asking first; a person reviews and merges it. It never merges, never changes CI configuration, and opens at most three pull requests a day. The step reads the repository's pull requests through this integration; the code agent reaches the repository through the tenant's GitHub integration for it.
 
 settings:
   databases:
@@ -39,11 +39,15 @@ settings:
   repos:
     type: string
     title: Code repositories
-    description: "Comma-separated GitHub repositories as owner/name whose code uses these databases, e.g. acme/orders-api,acme/billing. The bee reads them to name the code behind a repeating deadlock or a regressed query. Leave empty to stop at the service and endpoint."
+    description: "Comma-separated GitHub repositories whose code uses these databases. name=owner/repo is that database's repository (name as in databases); a plain owner/repo is every database's. Example: orders-db=acme/orders-api,billing=acme/billing. For a repeating deadlock or a regressed query, the task agent asks the code agent to find the code in the database's repository and open one pull request with the fix for a person to review. Leave empty to stop at the statements, the service and the endpoint."
   critical_queries:
     type: string
     title: Critical queries (SQL Server)
-    description: "Comma-separated entries name:0xQUERYHASH, the queries whose time, CPU and reads the bee tracks every day on SQL Server, and flags when one is well above its own weeks before. name is the database's entry name; the hash is Query Store's query_hash, as the daily Top queries finding lists it. Example: orders:0x8B3F1C2D4E5A6B7C"
+    description: "Comma-separated entries name:0xQUERYHASH, the queries whose time, CPU and reads the task agent tracks every day on SQL Server, and flags when one is well above its own weeks before. name is the database's entry name; the hash is Query Store's query_hash, as the daily Top queries finding lists it. Example: orders:0x8B3F1C2D4E5A6B7C"
+  resources:
+    type: string
+    title: What each database runs on (RDS, Cloud SQL)
+    description: "Comma-separated entries, one per database on RDS, Aurora or Cloud SQL. name=aws:account:region:instance for RDS or Aurora: account is the Nudgebee AWS account the instance is in (its name or AWS account number); region is the AWS region; instance is the DB instance identifier, or cluster/<id> for Aurora. The task agent then reads the instance's settings, events, replica lag, CloudWatch load and Performance Insights top statements, and its logs, through that account. name=gcp:account:project:instance for Cloud SQL: account is the Nudgebee GCP account's name, as Nudgebee shows it (a name with : or , can't be used: rename the account); project is the GCP project id; instance is the Cloud SQL instance id. The task agent then reads the instance's state, incidents, scheduled maintenance, recovery settings and deadlock logs through that account. name is the entry's name in databases, and the account must also be an account of this install. Runs that start on that account itself stop at once: its SQL connections are elsewhere. Example: orders-db=aws:prod-aws:us-east-1:orders-db,billing=gcp:prod-gcp:acme-prod:billing-mysql"
   report_channel:
     type: channel
     title: Report channel
@@ -78,9 +82,19 @@ output:                                  # summary, evidence and runs are built 
         title: { type: string }
         detail: { type: string }
         value: { type: number }
-        unit: { enum: [objects, settings, sessions, databases, jobs, files, volumes, megabytes, percent] }
+        unit: { enum: [objects, settings, sessions, databases, jobs, files, volumes, megabytes, percent, seconds] }
         link: { type: string }
         next: { enum: [ticket] }
+        fix: { type: string }
+        fix_code: { type: string }
+        evidence:
+          type: array
+          items:
+            type: object
+            properties:
+              claim: { type: string }
+              source: { type: string }
+            required: [claim]
       required: [target, check, severity, title]
   metrics:
     type: array
@@ -88,7 +102,7 @@ output:                                  # summary, evidence and runs are built 
       type: object
       properties:
         target: { type: string }
-        metric: { type: string, enum: [deadlocks_total, deadlocks_server_total, deadlock_events, blocked_seconds, long_blocks, wait_ms, query_avg_ms, query_avg_cpu_ms, query_avg_reads, query_executions, query_regressed, sessions, db_cpu_ms, db_wait_ms] }
+        metric: { type: string, enum: [deadlocks_total, deadlocks_server_total, deadlock_events, blocked_seconds, long_blocks, wait_ms, query_avg_ms, query_avg_cpu_ms, query_avg_reads, query_executions, query_regressed, sessions, db_cpu_ms, db_wait_ms, lock_wait_heavy, statement_calls] }
         subject: { type: string }
         value: { type: number }
       required: [target, metric, value]
@@ -106,10 +120,18 @@ output:                                  # summary, evidence and runs are built 
         earlier_fixes: { type: string }
         links: { type: array, items: { type: string } }
       required: [target, check, subject, detail]
+  # The code agent's asks (open_fix_pr) and their answers, kept by the platform between sweeps.
+  plan:
+    type: object
+
+# Only sweeps keep their plan: a run by hand never asks the code agent.
+memory:
+  plan_field: plan
+  plan_from: schedule
 
 # The platform keeps one row a day per (database, check) from checked and findings, the raw
 # numbers in metrics per sweep, and the latest note per (database, check, subject). The rules
-# below turn the numbers into findings; the bee never decides a repeat itself.
+# below turn the numbers into findings; the task agent never decides a repeat itself.
 findings:
   checked_field: checked
   findings_field: findings
@@ -132,8 +154,15 @@ findings:
     query_avg_reads: { kind: gauge, unit: reads }
     query_executions: { kind: events, unit: executions }
     query_regressed: { kind: events, unit: queries }
+    # 1 for a query whose last 24h lock wait is ten minutes or more and at least 90% of its time,
+    # and that no deadlock pattern covers (performance-sqlserver says when).
+    lock_wait_heavy: { kind: events, unit: queries }
+    # PostgreSQL and MySQL: the calls counter of each slow statement (one subject per queryid or
+    # digest), as read; the platform turns it into calls since the last read. A sweep with no slow
+    # statement reports subject "" at 0, so the day counts as read.
+    statement_calls: { kind: counter, unit: executions }
     # Readings for each database's usual range, taken as levels, never as running totals: a counter's
-    # amount is "since the last read", so a missed sweep would double it. sessions every six hours
+    # amount is "since the last read", so a missed sweep would double it. sessions every twelve hours
     # (deadlocks sweep, every engine); CPU and waits of the last 24 hours from Query Store (performance
     # sweep, SQL Server). No rule reads them yet: a baseline rule has no floor, so a quiet database
     # (1 session, then 2) would open on noise. Their rules come with one, after 14 days of history.
@@ -145,7 +174,7 @@ findings:
     # The catch-all for a database whose statements can't be read; quiet where a pattern is open.
     # PostgreSQL and MySQL only: SQL Server reports deadlocks_server_total, not deadlocks_total.
     deadlocks_repeat_any: { kind: sum_over, metric: deadlocks_total, window: 7d, warning: 2, title: "Deadlocks repeat", unless: deadlock_repeat }
-    # A six-hourly snapshot sees only blocks in progress, so a baseline on it would open on any
+    # A twelve-hourly snapshot sees only blocks in progress, so a baseline on it would open on any
     # momentary wait. A sweep that finds a session waiting 30s or more counts once; twice in 7 days
     # is a finding. Live blocking is the product alert path's job.
     blocking_repeat: { kind: sum_over, metric: long_blocks, window: 7d, warning: 2, title: "Blocking repeats" }
@@ -153,12 +182,17 @@ findings:
     # doubles a day and would open false findings. Waits are on the dashboard until the platform
     # scales a counter's amount by the time between reads. Baselines only ever warn.
     critical_query_slower: { kind: baseline, metric: query_avg_ms, window: 28d, min_days: 7, change: 0.5, title: "Critical query slower than usual" }
-    # The bee reports 1 for a query whose last 24h average is twice its week before (Query Store).
+    # The task agent reports 1 for a query whose last 24h average is twice its week before (Query Store).
     query_regression: { kind: sum_over, metric: query_regressed, window: 7d, warning: 1, title: "Query regressed", next: ticket }
+    # A query heavy on lock waits on two sweeps in a week; its note names the pattern and the code.
+    lock_wait_repeat: { kind: sum_over, metric: lock_wait_heavy, window: 7d, warning: 2, title: "Lock waits repeat", next: ticket }
+    # A statement the performance sweep reads as slow (since its statistics start) that still ran
+    # since the sweep before: open from the second sweep; closes a week after it stops running.
+    slow_sql: { kind: sum_over, metric: statement_calls, window: 7d, warning: 1, title: "Slow statement still running", next: ticket }
 
 budget:
   # Uncached input + output per run; input read from the prompt cache does not count.
-  # One hygiene sweep, four deadlock sweeps and one performance sweep a day, plus room for runs by hand.
+  # One hygiene sweep, two deadlock sweeps and one performance sweep a day, plus room for runs by hand.
   max_tokens_per_run: 400000
   max_runs_per_day: 10
-  timeout: 20m
+  timeout: 35m                           # outlasts two pull request asks: each call waits up to 10 minutes for its run

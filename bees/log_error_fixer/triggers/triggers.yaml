@@ -1,0 +1,8 @@
+# Once a day the task agent compares yesterday's error messages with the days before. A person can also start it by hand.
+triggers:
+  - type: schedule
+    params:
+      cron: "0 5 * * *"
+      evidence: "Daily new error message check."
+    dedupe: "daily"
+    window: 24h

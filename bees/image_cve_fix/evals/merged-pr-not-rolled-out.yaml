@@ -1,0 +1,5 @@
+name: The upgrade pull request in the plan merged two days ago and the old image still runs with its findings
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: []

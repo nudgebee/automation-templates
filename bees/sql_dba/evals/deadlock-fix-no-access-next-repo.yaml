@@ -1,0 +1,4 @@
+name: Deadlocks sweep where one SQL Server database's counter moved and system_health holds deadlocks of a pattern, repos gives that database two repositories in order, and the plan's only ask for the pattern was refused 6 hours ago in the first one with reason no access to the repository - the pattern is asked about in the second repository now, one open_fix_pr call with kind deadlock and a new plan entry, last before the answer; the refused entry is kept as it is; the note code starts code agent asked and names the second repository
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

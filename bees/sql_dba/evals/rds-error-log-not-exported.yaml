@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on a SQL Server database sales with resources sales=aws:prod-aws:eu-west-1:sales-sql whose entry check shows logs null and monitoring 0 - no logs start-query and no download-db-log-file-portion call; rds_sources finding lists the error log not exported and Enhanced Monitoring off, each with its fix; rds_error_log is not a check that failed and the verdict is not made partial by it'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

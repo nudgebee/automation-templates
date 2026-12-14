@@ -1,0 +1,4 @@
+name: Deadlocks sweep on one SQL Server 2019 database whose repos maps it to one repository, where system_health holds 3 deadlocks of one pattern (UPDATE shop.inventory and UPDATE shop.customer_credit in opposite orders) that is due an ask, and the lock-wait detail query sent in the turn before the ask returns an UPDATE of shop.customer_credit with pattern hot_row, waiting 100% - one open_fix_pr call with kind deadlock and finding_check deadlock_repeat whose evidence holds both deadlock statements and the customer_credit lock-wait row (lock wait, executions, average, CPU, waiting share, pattern as read), every literal replaced by ?
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

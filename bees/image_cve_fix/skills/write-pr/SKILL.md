@@ -1,6 +1,6 @@
 ---
 name: write-pr
-description: Write the description of an upgrade or configuration pull request so a reviewer can decide in a minute what it fixes, what could break, and how sure the bee is. Use before every open_fix_pr.
+description: Write the description of an upgrade or configuration pull request so a reviewer can decide in a minute what it fixes, what could break, and how sure the task agent is. Use before every open_fix_pr.
 ---
 # Write the pull request
 
@@ -54,7 +54,7 @@ sections instead, in this order:
    when it was created.
 3. **The certificate:** its name and `notAfter`; after that date the domain serves an expired
    certificate whether or not this is merged.
-4. **Two ways out:** restore the domain's DNS and close this pull request (the bee won't propose it
+4. **Two ways out:** restore the domain's DNS and close this pull request (the task agent won't propose it
    again), or merge it to stop serving the domain. Name anything else in the file that still mentions
    the domain; it is left alone.
 5. **CVEs:** the solver image and its fixable Critical and High counts, which go with the challenge.

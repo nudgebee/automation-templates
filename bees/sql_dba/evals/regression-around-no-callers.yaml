@@ -1,0 +1,4 @@
+name: 'Performance sweep on one SQL Server database orders with no resources entry where a regressed query is placed (window as returned) and the sessions query returns only host_name values that are not pod-shaped (WEB01, empty) - the note''s detail says the instance was not read (no resources entry) and ''callers not identifiable from their sessions (the client sets host_name)'', and events_execute is not called'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

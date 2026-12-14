@@ -1,0 +1,4 @@
+name: Performance sweep on one SQL Server 2025 database where the lock-wait query returns severity warning and no row has heavy 1, while bee_metrics shows a lock_wait_repeat note from 3 days ago - one lock_wait_heavy metric with subject "" and value 0 (so an open Lock waits repeat can close), no lock_wait_heavy row with a query hash, no new lock_wait_repeat note, and no open_fix_pr call
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

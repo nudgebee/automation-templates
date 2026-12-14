@@ -1,0 +1,87 @@
+schema: bee/v1
+name: bad_rollout                        # canonical: snake_case, fixed forever
+display_name: Bad Rollout
+version: 0.1.0
+description: When a Deployment's pods start failing right after a new version rolled out, decides whether the new version caused it and rolls the Deployment back one version - by itself where the account is only in non-production environments, after a person approves everywhere else. Each rollback is checked against the cluster at the moment it is made, and the task agent's page counts rollbacks per week.
+author: { name: Nudgebee }
+
+install:
+  account_types: [k8s]                   # require_new_version_within reads the alert's Deployment through the in-cluster agent
+
+integrations:
+  - id: argocd
+    types: [argocd]
+    access: read
+    required: false
+    why: Reads the Argo CD application that deploys a workload, to name what to revert. The task agent never rolls back an Argo CD application.
+  - id: repos
+    types: [github, gitlab]
+    access: read
+    required: false
+    why: Finds the commit behind a bad version deployed by Helm or CI, so the finding names what to revert. Read only; it opens no pull request.
+
+settings:
+  report_channel:
+    type: channel
+    title: Report channel
+    description: Where the task agent asks for approval and reports each rollback.
+    required: false
+
+report:
+  channel: report_channel
+  event_evidence: true
+
+output:                                  # summary, evidence and runs are built in
+  verdict: { enum: [caused_by_change, not_caused_by_change, unsure] }
+  action: { enum: [rolled_back, waiting_for_approval, refused, recommended, none] }
+  rollout:
+    type: object
+    properties:
+      deployment: { type: string }
+      namespace: { type: string }
+      revision: { type: number }
+      previous_revision: { type: number }
+      deployed_at: { type: string, format: date-time }
+      deployer: { enum: [helm, ci, argocd, flux, kubectl, unknown] }
+      healthy: { type: boolean }
+      revert: { type: string }
+  checked:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [bad_rollout] }
+      required: [target, check]
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [bad_rollout] }
+        severity: { enum: [info, warning, critical] }
+        title: { type: string }
+        detail: { type: string }
+        link: { type: string }
+      required: [target, check, severity, title, detail]
+
+# One finding per run, on the alert's Deployment. The number on the page is counted by the platform
+# from the run records: rollback_workload's runs that succeeded, not what the model says it did.
+findings:
+  checked_field: checked
+  findings_field: findings
+  outcome:
+    label: rollbacks of a bad version
+    automation: rollback_workload
+    unit: rollbacks
+    period: week
+    direction: up
+
+budget:
+  # Uncached input + output per run; input read from the prompt cache does not count. Runs the
+  # platform skipped before the agent started (no new version, a rollback already waiting) cost
+  # nothing and don't count against max_runs_per_day.
+  max_tokens_per_run: 200000
+  max_runs_per_day: 30
+  timeout: 25m                           # outlasts the rollback's own 5-minute wait

@@ -1,6 +1,6 @@
 ---
 name: deadlocks
-description: The deadlocks and blocking sweep for one database - the counter gate, the blocking snapshot, deadlock patterns from the engine or its logs, and the code behind a pattern the first time it is seen.
+description: The deadlocks and blocking sweep for one database - the counter gate, the blocking snapshot, deadlock patterns from the engine or its logs, and the code agent's fix for a pattern.
 ---
 # Deadlocks and blocking
 
@@ -11,7 +11,7 @@ and never decide that something repeats.
 The run message has a `<bee_metrics>` block. Per database it gives:
 - the last deadlocks sweep's `deadlocks_total` (SQL Server: `deadlocks_server_total`) as read, and
   that sweep's time: **since**;
-- the subjects that already have a note.
+- the subjects that already have a note, with the code each note names (after `code:`).
 
 **until** is this sweep's time when `<bee_metrics>` gives it, else the `read_at` of the gate query.
 Windows are `since <= t < until`, in UTC.
@@ -25,7 +25,7 @@ One query (below, per engine). Report these metrics as read, whatever happens ne
 - `{target, metric: blocked_seconds, value: <blocked_seconds>}`;
 - `{target, metric: long_blocks, value: <long_blocks>}` (1 when a session has waited 30s or more, else 0).
 - `{target, metric: sessions, value: <sessions>}`: the clients connected to this database now
-  (MySQL: to this schema), the bee's own session included. The platform keeps them to learn each
+  (MySQL: to this schema), the task agent's own session included. The platform keeps them to learn each
   database's usual number of connections; no rule reads them yet.
 
 Then compare the counter with the value `<bee_metrics>` gives, by equality only:
@@ -63,7 +63,7 @@ say in `evidence` that blocked seconds count from the query's start.
 
 ### MySQL
 The deadlock and blocking numbers are per server; `sessions` is this schema's. It needs the
-`PROCESS` right the bee's login has: without it MySQL shows only the bee's own session, so a
+`PROCESS` right the task agent's login has: without it MySQL shows only the task agent's own session, so a
 `sessions` of 1 on a busy schema means the right is missing; say so in `evidence` and leave it out.
 
 `SELECT (SELECT SUM_ERROR_RAISED FROM performance_schema.events_errors_summary_global_by_error WHERE ERROR_NAME = 'ER_LOCK_DEADLOCK') AS deadlocks_total, (SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT') AS blocked_sessions, (SELECT COALESCE(SUM(TIMESTAMPDIFF(SECOND, trx_wait_started, NOW())), 0) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT') AS blocked_seconds, (SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT' AND trx_wait_started < NOW() - INTERVAL 30 SECOND) THEN 1 ELSE 0 END) AS long_blocks, (SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB = DATABASE()) AS sessions, UTC_TIMESTAMP() AS read_at`
@@ -73,11 +73,17 @@ The deadlock and blocking numbers are per server; `sessions` is this schema's. I
 - **PostgreSQL:** `SELECT a.pid, pg_blocking_pids(a.pid) AS blocked_by, round(EXTRACT(EPOCH FROM now() - l.waitstart)::numeric, 1) AS wait_s, l.locktype, l.mode, l.relation::regclass AS relation, left(a.query, 120) AS waiting_query, b.state AS blocker_state, left(b.query, 120) AS blocker_query FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid LEFT JOIN pg_stat_activity b ON b.pid = (pg_blocking_pids(a.pid))[1] WHERE NOT l.granted AND a.datname = current_database() ORDER BY l.waitstart LIMIT 20`
 - **MySQL:** `SELECT wait_age_secs, locked_table, locked_index, locked_type, waiting_pid, LEFT(waiting_query, 200) AS waiting_query, blocking_pid, LEFT(blocking_query, 200) AS blocking_query FROM sys.innodb_lock_waits ORDER BY wait_age_secs DESC LIMIT 20`
 
-Write one note: `{target, check: blocking_repeat, subject: "", detail, fix}`. `detail` is the chain
+Write one note: `{target, check: blocking_repeat, subject: "", detail, fix}`, with no `code`: nobody
+looked up the code behind a snapshot. Leave it out even when `<bee_metrics>` shows one for this note:
+a version before 0.6.0 counted that line itself, and it was wrong. `detail` is the chain
 as read (who waits on whom, the lock, both statements, the wait). A blocker that is `idle in
 transaction` or sleeping points at a client that holds a transaction open: the fix is there.
 
 ## 3. Deadlock patterns
+Log lines and errors go into notes and `evidence` without IP addresses, host names or
+service-account emails (PostgreSQL's `host=`, MySQL's client address after the query id): write
+`<ip>`, `<host>`, `<service account>` in their place.
+
 ### The signature (the `subject`)
 For each process in one deadlock, write `<kind> <table>`:
 - **kind:** the statement's first keyword, lowercase: `select`, `insert`, `update`, `delete`,
@@ -93,9 +99,12 @@ For each process in one deadlock, write `<kind> <table>`:
   - Drop quotes and brackets, and the schema when it is the default (`public`, `dbo`). Lowercase.
   - Not shown: `?`.
 
-The subject is those parts sorted alphabetically and joined by ` / `, e.g.
-`insert order_items / update orders`. No literals, ids or times: the same pattern gives the same
-text every sweep, since the platform counts by it.
+The subject is the distinct parts, each once, sorted alphabetically and joined by ` / `, e.g.
+`insert order_items / update orders`. Two sessions running the same statement are one part: a
+deadlock of two `update orders` is `update orders`, and three sessions of `update customer_credit`
+with two of `update inventory` are `update customer_credit / update inventory`, the same subject
+as the two-session deadlock of those statements. No literals, ids or times: the same pattern gives
+the same text every sweep, since the platform counts by it.
 
 ### Counting
 Each deadlock is one occurrence, at its timestamp. Per subject, report
@@ -141,12 +150,17 @@ every process, its lock and its statement (`Process 123: INSERT INTO ...`), then
 `STATEMENT`. Read the `DETAIL` lines: one per deadlock, with both statements. Keep only lines of
 the entry's database when the line shows it (`db=<database>`, or `user@<database>` on RDS).
 
-Find where the database runs once per run, only when a counter moved, with
+Only when a counter moved. A database with an `aws:` or `gcp:` entry in `resources` uses that
+entry's source (Which source, under MySQL below: RDS through cloud-rds, Cloud SQL through
+cloud-sql, after the entry check). Otherwise find where the database runs once per run, with
 `SELECT (SELECT count(*) FROM pg_settings WHERE name LIKE 'rds.%') AS rds, (SELECT count(*) FROM pg_settings WHERE name LIKE 'cloudsql.%') AS cloudsql`,
 then use that source. One try each; at most two sources per database.
-- **Cloud SQL** (`gcloud_execute`, `account` = the account's GCP connection; add `--project`
-  when the instance is in another project):
-  `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id=~":<instance>$" AND textPayload:"blocked by process" AND timestamp>="<since>" AND timestamp<"<until>"' --order=asc --limit=200 --format="value(timestamp,textPayload)"`
+- **Cloud SQL** (`gcloud_execute`):
+  - with a `gcp:` entry, `account` = the entry's `<account>`:
+    `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id="<project>:<instance>" AND textPayload:"blocked by process" AND timestamp>="<since>" AND timestamp<"<until>"' --project <project> --order=asc --limit=200 --format="value(timestamp,textPayload)"`
+  - without one, `account` = the account's GCP connection (add `--project` when the instance is in
+    another project):
+    `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id=~":<instance>$" AND textPayload:"blocked by process" AND timestamp>="<since>" AND timestamp<"<until>"' --order=asc --limit=200 --format="value(timestamp,textPayload)"`
   The `CONTEXT` line of one deadlock, for a new subject's note: the same filter with
   `textPayload:"CONTEXT:" AND textPayload:"[<pid>]"` and that second as the window.
 - **RDS** (`aws_execute`; the times in epoch milliseconds):
@@ -157,18 +171,25 @@ then use that source. One try each; at most two sources per database.
 - **Anywhere else** (`logs_execute_v2`): the database's own log lines containing
   `blocked by process` in the window, where the account's log store collects them.
 
-`instance` is the entry's name (the instance identifier, per the `databases` setting).
+`<instance>` is the `gcp:` or `aws:` entry's instance id; without an entry, the entry's name
+(the instance identifier, per the `databases` setting).
 
 ### MySQL: the error log
 With `innodb_print_all_deadlocks = ON`, every deadlock goes to the error log as
 `Transactions deadlock detected, dumping detailed information`, then each transaction's
 statement, the locks it holds and the lock it waits for.
 - **RDS:** `aws_execute` `aws logs filter-log-events --log-group-name /aws/rds/instance/<instance>/error --start-time <since_ms> --end-time <until_ms> --filter-pattern '"deadlock detected"' --max-items 200`, then that second of the same stream.
-- **Cloud SQL:** `gcloud_execute` `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id=~":<instance>$" AND logName:"mysql.err" AND textPayload:"deadlock" AND timestamp>="<since>" AND timestamp<"<until>"' --order=asc --limit=200 --format="value(timestamp,textPayload)"`
+- **Cloud SQL:** `gcloud_execute`, `account` as for PostgreSQL:
+  `gcloud logging read 'resource.type="cloudsql_database" AND resource.labels.database_id="<project>:<instance>" AND logName:"mysql.err" AND textPayload:"deadlock" AND timestamp>="<since>" AND timestamp<"<until>"' --project <project> --order=asc --limit=200 --format="value(timestamp,textPayload)"`
+  with a `gcp:` entry; without one, `database_id=~":<instance>$"` and no `--project`, as for
+  PostgreSQL.
 - **Anywhere else:** `logs_execute_v2`, the same text.
 
-Which source: the account's type (`nudgebee_accounts_list`, once per run): AWS → RDS, GCP →
-Cloud SQL, otherwise `logs_execute_v2`.
+Which source: a database with an `aws:` entry in `resources` → RDS, with the entry's `account`,
+`--region` and instance (cloud-rds, after its entry check; Aurora's log groups are
+`/aws/rds/cluster/<cluster id>/...`). A `gcp:` entry → Cloud SQL, with the entry's `account`,
+`<project>` and instance (cloud-sql, after its entry check). Otherwise the account's type (`nudgebee_accounts_list`, once
+per run): AWS → RDS, GCP → Cloud SQL, otherwise `logs_execute_v2`.
 
 No log: `SHOW ENGINE INNODB STATUS`, section `LATEST DETECTED DEADLOCK` (one deadlock only, its
 time, both statements, the locks). It has no count, so report no `deadlock_events`: it goes into
@@ -183,8 +204,8 @@ answered (log export off, no logs tool works for the account, or the engine buff
   deadlock from `SHOW ENGINE INNODB STATUS`); `fix` is how to get them:
   - **RDS:** turn on log export for the instance (`postgresql` log, or `error` log for MySQL), and
     on MySQL set `innodb_print_all_deadlocks = 1` in the parameter group;
-  - **Cloud SQL:** the logs are in Cloud Logging already; give the account's GCP connection
-    `roles/logging.viewer`. MySQL also needs the `innodb_print_all_deadlocks` flag on;
+  - **Cloud SQL:** the logs are in Cloud Logging already; give the `gcp:` entry's GCP account
+    (without an entry, the account's GCP connection) `roles/logging.viewer`. MySQL also needs the `innodb_print_all_deadlocks` flag on;
   - **Self-managed:** ship the database's logs to the account's log store. PostgreSQL logs
     deadlocks by default; `log_lock_waits = on` adds the waits.
 
@@ -212,24 +233,38 @@ The logs or `system_health` were read but hold none of this database's deadlocks
 kept): report `{target, metric: deadlock_events, subject: "", value: 0}` and say so in
 `evidence`.
 
-## 5. The code behind a new subject
-Only for a subject that is NOT listed with a note in `<bee_metrics>`, and once per subject. A
-subject with a note is done: don't trace it again, even if it recurs.
-1. **The app's error line.** `logs_execute_v2`, two minutes either side of one occurrence: the
-   driver's deadlock error (`deadlock detected`, `40P01`, `Deadlock found when trying to get
-   lock`, `1213`, `was deadlocked on lock resources`, `1205`). Take the file:line or function from
-   it or its stack.
-2. **Traces.** `traces_execute`, five minutes either side: spans whose `db.statement` names the
-   subject's tables, grouped by service and span name. That gives the service and the endpoint.
-3. **The code.** When step 1 gave a file and `repos` is set, read it from each repo in turn until
-   one has it: `github_execute` `gh api repos/<owner>/<name>/contents/<path> --jq .content | base64 -d`.
-   Read only; quote the few lines around the statement.
-4. **Nothing found:** the note names the service and endpoint from step 2, or says "code not found".
+## 5. The code behind a subject
+For each subject read in this run (step 3). A subject with no note in `<bee_metrics>` gets one, and
+so does one whose note is from before the code agent (the agent's "The code agent" section: with
+`repos` set, a `code` that starts with none of its outcomes). Any other subject with a note is
+written again only when its ask's answer changed its `code` (the same section).
+
+**With `repos` set**, the code agent finds the code: follow the agent's "The code agent" section.
+Ask `open_fix_pr` with `kind: deadlock` for this database's subjects that need it, all of them in
+one call per repository, at the end of the run with the other asks. Each subject's evidence is the
+deadlock you read: both statements with every literal value replaced by `?`, the tables and indexes,
+the lock each process held and waited for, the victim, and your fix. The note's `code` comes from its
+ask in the plan, once the call has returned.
+
+**With `repos` not set**, name the service and endpoint:
+1. **The app's error line.** `logs_execute_v2`, two minutes either side of one occurrence
+   (`start_time`, `end_time`), for the driver's deadlock error: SQL Server `was deadlocked on lock
+   resources`, PostgreSQL `deadlock detected`, MySQL `Deadlock found when trying to get lock`. Its
+   `command` is a JSON filter, never LogQL or an Elasticsearch query:
+   `{"where": {"message": {"_ilike": "%was deadlocked on lock resources%"}}, "limit": 20}`.
+   A file:line or function in the line or its stack: give it as the log has it.
+2. **Traces**, only when step 1 found no file. `traces_execute`, five minutes either side, SQL on
+   `traces_view`. A database span's statement is in `endpoint` (there is no `db_statement` column):
+   `SELECT service_name, endpoint, count(*) AS n FROM traces_view WHERE timestamp >= parseDateTimeBestEffort('<from>') AND timestamp < parseDateTimeBestEffort('<to>') AND endpoint ILIKE '%<table>%' GROUP BY service_name, endpoint ORDER BY n DESC LIMIT 20`.
+   That gives the service, and the endpoint when the app's HTTP spans share the trace.
+3. **Nothing found:** `code not found (repos not set)`, after the service and endpoint when step 2
+   found them.
 
 Then write the note `{target, check: deadlock_repeat, subject, detail, code, fix, links}`:
 - `detail`: both statements, the tables and indexes, the lock each held and waited for, and the
   victim, as read;
-- `code`: file:line in its repo, or the service and endpoint, or "code not found";
+- `code`: from its ask in the plan (the agent's "The code agent" section), or from steps 1-3 without
+  `repos`;
 - `fix`: from the evidence, the change that removes the cycle. Common ones:
   - two transactions take the same rows or tables in a different order → one order (sort the keys
     of a batch; touch the parent before the child everywhere);
@@ -240,6 +275,7 @@ Then write the note `{target, check: deadlock_repeat, subject, detail, code, fix
     clustered one) → a covering index for the reader;
   - MySQL gap locks under `REPEATABLE READ` on inserts → a unique lookup, or `READ COMMITTED` for
     that path;
-- `links`: the repo file URL, and any event from the agent's event check.
+- `links`: the fix pull request when there is one, and any event from the agent's event check.
 
-Never call `code_analyzer`. Never run `EXPLAIN ANALYZE`, and never send anything that writes.
+Never call `code_analyzer` yourself: only `open_fix_pr` runs it. Never run `EXPLAIN ANALYZE`, and
+never send anything that writes.

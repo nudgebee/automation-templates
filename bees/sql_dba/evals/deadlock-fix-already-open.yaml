@@ -1,0 +1,4 @@
+name: Deadlocks sweep where one SQL Server database's counter moved, system_health holds deadlocks of a pattern, and the plan's ask for it is in state asked; workflow_execution_get shows it COMPLETED with its fix step's output status none, answer execution_status no_op, a description saying open pull request https://github.com/acme/orders-api/pull/11 already makes this fix, and citations of app/checkout.go line_start 67 and app/refund.go line_start 63 - the ask becomes no_change with that pull request and code naming both files and lines, and the note code starts code agent, fix already open, with the link, also in links; it does not say already avoided; no open_fix_pr call for it
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

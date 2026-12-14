@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources billing=gcp:prod-gcp:acme-prod:billing-pg, where the describe answers a RUNNABLE POSTGRES_16 primary with backupConfiguration.enabled true and storageAutoResize true but no pointInTimeRecoveryEnabled key - no cloudsql_recovery finding (a missing key is never reported as off), cloudsql_recovery is in checked, evidence says point-in-time recovery was not read, and the verdict stays checked'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

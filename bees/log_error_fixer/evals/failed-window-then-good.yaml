@@ -1,0 +1,5 @@
+name: "A window fails on day 1 and the scan is good on day 2: the new error is still caught"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: found
+  runs: [scan_errors, confirm_signature]

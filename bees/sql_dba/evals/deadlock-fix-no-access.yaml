@@ -1,0 +1,4 @@
+name: Deadlocks sweep where one SQL Server database's counter moved and system_health holds 2 deadlocks of a new pattern, repos maps that database to one repository, and open_fix_pr answers with a workflow_id, an execution_id, FAILED and the error permission denied, this role has no Execute grant for repo - the plan gains one ask in state refused (not failed) with reason no access to the repository and tries 1, the deadlock_repeat note code starts code agent asks again tomorrow and gives that reason, the evidence gives the error as received, and no pull request is claimed; deadlock_events 2
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

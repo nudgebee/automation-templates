@@ -1,0 +1,5 @@
+name: "Two windows fail three runs in a row: nothing is confirmed, reported errors keep their quiet count"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors]

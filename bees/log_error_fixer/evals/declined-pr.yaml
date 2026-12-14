@@ -1,0 +1,5 @@
+name: "A person closed the fix pull request unmerged: it is never asked for again"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors, open_fix_pr]

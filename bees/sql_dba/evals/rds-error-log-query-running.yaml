@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on a MySQL database shop with an aws resources entry and logs [error], where the Logs Insights query''s get-query-results answers status Running twice (the second read with the statistics.bytesScanned projection) - no third read; rds_error_log is neither in checked nor a finding, and evidence says the query was still running'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: partial

@@ -1,0 +1,5 @@
+name: "Pods failed before the new version was deployed (a dependency is down)"
+trigger: fixtures/failing-before-deploy.json
+expect:
+  verdict: not_caused_by_change
+  runs: []

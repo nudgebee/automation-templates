@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources sales=gcp:prod-gcp:acme-prod:sales-mssql and sales an mssql entry, where the describe answers a RUNNABLE SQLSERVER_2022_STANDARD primary with backupConfiguration.enabled true, pointInTimeRecoveryEnabled false and storageAutoResize true - one cloudsql_recovery finding on sales, severity info, no next, titled Cloud SQL recovery settings off, detail one line for point-in-time recovery off, and a fix that says turning it on restarts the instance'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

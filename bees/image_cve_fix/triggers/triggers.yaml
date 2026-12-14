@@ -1,9 +1,11 @@
-# Once a day the bee picks up where its plan (kept by the platform) left off and does the next step.
+# Every four hours the task agent picks up where its plan (kept by the platform) left off and does the next
+# step: it reads what came back since the last run (a pull request opened, a scan, an approval) and asks for
+# the next fixes.
 # A person can also start it by hand. It never waits inside a run.
 triggers:
   - type: schedule
     params:
-      cron: "0 6 * * *"
-      evidence: "Daily image CVE check."
+      cron: "0 */4 * * *"
+      evidence: "Image CVE check."
     dedupe: "daily"
-    window: 12h
+    window: 3h

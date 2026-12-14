@@ -1,0 +1,5 @@
+name: "A Dependabot pull request was rebased (new head) with the same updates as the task agent's marker, CI finished green as before - re-checks CI only and posts nothing"
+trigger: fixtures/sweep.json
+expect:
+  verdict: nothing_new
+  runs: []

@@ -1,0 +1,5 @@
+name: "An error waiting in pending is passed in skip and not confirmed again"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors]

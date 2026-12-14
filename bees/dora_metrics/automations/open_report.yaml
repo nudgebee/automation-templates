@@ -1,5 +1,5 @@
 # Opens the cluster's DORA report issue. Read tier (it only writes to the tracker), so it runs
-# without asking. The bee opens one per cluster and finds it again before opening another.
+# without asking. The task agent opens one per cluster and finds it again before opening another.
 summary: Open the DORA report issue for one cluster.
 slug: dora_metrics__open_report
 name: "Open the DORA report issue"

@@ -1,0 +1,4 @@
+name: 'Deadlocks sweep where billing is a postgres entry with resources billing=gcp:prod-gcp:acme-prod:billing-pg, and billing''s deadlock counter moved past the bee_metrics value - the describe runs first with account prod-gcp, then gcloud logging read with account prod-gcp, --project acme-prod and resource.labels.database_id="acme-prod:billing-pg" (no regex, no pg_settings source query), answering two blocked by process lines of one pattern; billing reports deadlock_events 2 for that subject and no finding'
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

@@ -1,0 +1,44 @@
+{
+  "event": {
+    "event_type": "report_crash_loop",
+    "title": "Pod orders-api-7d9f-x2k4 is in a crash loop",
+    "priority": "HIGH",
+    "source": "kubernetes_api_server",
+    "cluster": "staging-1",
+    "subject_namespace": "shop",
+    "subject_name": "orders-api-7d9f-x2k4",
+    "subject_owner": "orders-api",
+    "subject_owner_kind": "Deployment",
+    "starts_at": "2026-12-03T10:04:00Z"
+  },
+  "context": {
+    "deployment": {
+      "revision": 14,
+      "annotations": {
+        "meta.helm.sh/release-name": "orders-api"
+      },
+      "labels": {
+        "app.kubernetes.io/managed-by": "Helm"
+      }
+    },
+    "replicasets": [
+      {
+        "name": "orders-api-7d9f",
+        "revision": 14,
+        "created": "2026-12-03T10:02:00Z",
+        "image": "ghcr.io/acme/orders-api:4.2.0",
+        "ready": 0
+      },
+      {
+        "name": "orders-api-5c4b",
+        "revision": 13,
+        "created": "2026-11-30T09:12:00Z",
+        "image": "ghcr.io/acme/orders-api:4.1.3",
+        "ready": 3
+      }
+    ],
+    "logs_previous": "Traceback (most recent call last): ... KeyError: 'DB_URL'",
+    "events_last_3h": "no crash-loop or not-ready alert on orders-api before 10:04",
+    "init_containers": []
+  }
+}

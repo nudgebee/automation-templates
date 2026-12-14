@@ -1,0 +1,4 @@
+name: Hygiene sweep on a PostgreSQL database whose connection query returns 85 connections of 100 with 3 reserved (percent 87.6, severity warning), a MySQL database whose query returns 40 of 151 (severity ok), and a SQL Server server whose user connections limit is 0 (severity no_limit) - one hygiene_connections warning on the PostgreSQL database with value 87.6 and unit percent and a fix that names a connection pooler or raising max_connections; MySQL checked with no finding; SQL Server checked once under its server label with no finding and evidence saying no connection limit is set; the model copies the query's percent and severity and does no arithmetic of its own
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

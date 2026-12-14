@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on one Azure SQL Database entry where both sql_errors queries fail and the EngineEdition query answers 5 - sql_errors is in checked with no finding, evidence says Azure SQL Database has no system_health, and the verdict is not partial because of it'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

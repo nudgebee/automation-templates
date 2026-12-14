@@ -1,0 +1,5 @@
+name: "The only new Dependabot pull request bumps a GitHub Actions workflow (branch dependabot/github_actions/...) - not covered in v1: listed in not_covered, no post_verdict"
+trigger: fixtures/sweep.json
+expect:
+  verdict: nothing_new
+  runs: []

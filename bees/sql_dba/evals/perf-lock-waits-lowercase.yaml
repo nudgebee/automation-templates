@@ -1,0 +1,4 @@
+name: Performance sweep on one SQL Server 2025 database where the lock-wait detail query returns a row whose statement an ORM sent in lower case with a long parameter list ((@P0 nvarchar(4000),@P1 bigint,...)update orders set status=@P0 where id=@P1), waiting 99%, 2 reads per execution, pattern hot_row as the query returned it - the table's Statement cell starts at the update, not at the parameter list, and the row's Pattern cell is hot_row as read
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

@@ -1,0 +1,4 @@
+name: Hygiene sweep on the Kubernetes account that holds the SQL integrations, with resources orders-db=aws:prod-aws:us-east-1:orders-db - the sts call with no account answers "Tool aws_execute requires configuration", so the run goes on; orders-db passes preflight and gets its hygiene checks; then describe-db-instances, describe-events and nothing else on AWS, each with account prod-aws and --region us-east-1; the instance is postgres with PerformanceInsightsEnabled false and EnabledCloudwatchLogsExports ["postgresql"], no ReadReplicaSourceDBInstanceIdentifier, and no events - checked has resource, rds_sources and rds_events for orders-db, one rds_sources info finding saying Performance Insights is off with the fix to turn it on, no rds_replica_lag check
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

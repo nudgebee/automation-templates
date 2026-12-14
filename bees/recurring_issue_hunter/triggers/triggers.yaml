@@ -1,0 +1,8 @@
+# Once a week the task agent looks for problems that keep coming back. A person can also start it by hand.
+triggers:
+  - type: schedule
+    params:
+      cron: "0 6 * * 1"
+      evidence: "Weekly recurring issue sweep."
+    dedupe: "weekly"
+    window: 24h

@@ -1,0 +1,37 @@
+title: Code reviews
+description: Pull requests the Code Review task agent reviewed, how many comments each got, and the link to each review. Installed with the task agent.
+definition:
+  time_from: now-30d
+  panels:
+    - id: 1
+      title: Reviews
+      description: Pull requests reviewed in the period.
+      type: stat
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 0, w: 6, h: 4 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_groupings_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: count }]
+            where: { _and: [ { _binary: { check: { _eq: review } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 2
+      title: Latest reviews
+      description: One row per reviewed pull request, newest first, with its comment counts and a link to the review.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 4, w: 12, h: 10 }
+      options:
+        columns: [{ name: target, title: Pull request }, { name: day, title: Day }, { name: title, title: Review }, { name: detail, title: Comments }, { name: link, title: Link }, { name: last_checked_at, title: Reviewed at }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: target }, { name: day }, { name: title }, { name: detail }, { name: link }, { name: last_checked_at }]
+            where: { _and: [ { _binary: { check: { _eq: review } } }, { _binary: { result: { _eq: finding } } } ] }
+            order_by: [{ column: last_checked_at, order: desc }]
+            limit: 100

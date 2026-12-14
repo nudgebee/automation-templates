@@ -1,0 +1,5 @@
+name: "The plan holds a suggested verdict from 26 hours ago for a pull request whose head hasn't moved and whose job logs are now older than 7 days - post_verdict again with the evidence the plan kept"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]

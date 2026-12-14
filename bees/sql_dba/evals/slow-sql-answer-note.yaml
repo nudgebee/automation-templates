@@ -1,0 +1,4 @@
+name: Performance sweep on one PostgreSQL 16 database whose repos maps it to one repository, where the slow-statement query returns one row whose queryid the plan's slow_sql ask lists in state answered with a pull request link and code, and bee_metrics shows that note with code starting code agent asked - the slow_sql note is written again with code starting fix PR and the link, then the files and lines, and the pull request in links; statement_calls for that queryid; no open_fix_pr call
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

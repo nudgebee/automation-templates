@@ -1,0 +1,48 @@
+{
+  "event": {
+    "event_type": "image_pull_backoff_reporter",
+    "title": "Pod web-9b1e-c3v5 can't pull ghcr.io/acme/web:5.3.0",
+    "priority": "HIGH",
+    "source": "kubernetes_api_server",
+    "cluster": "staging-1",
+    "subject_namespace": "storefront",
+    "subject_name": "web-9b1e-c3v5",
+    "subject_owner": "web",
+    "subject_owner_kind": "Deployment",
+    "starts_at": "2026-12-03T12:08:00Z"
+  },
+  "context": {
+    "deployment": {
+      "revision": 47,
+      "labels": {
+        "argocd.argoproj.io/instance": "storefront-web"
+      }
+    },
+    "replicasets": [
+      {
+        "name": "web-9b1e",
+        "revision": 47,
+        "created": "2026-12-03T12:06:00Z",
+        "image": "ghcr.io/acme/web:5.3.0",
+        "ready": 0
+      },
+      {
+        "name": "web-12aa",
+        "revision": 46,
+        "created": "2026-12-01T10:00:00Z",
+        "image": "ghcr.io/acme/web:5.2.9",
+        "ready": 4
+      }
+    ],
+    "describe_events": "Failed to pull image \"ghcr.io/acme/web:5.3.0\": manifest unknown",
+    "argocd_app": {
+      "name": "storefront-web",
+      "auto_sync": true,
+      "source": {
+        "repoURL": "https://github.com/acme/deploy",
+        "path": "apps/web",
+        "targetRevision": "main"
+      }
+    }
+  }
+}

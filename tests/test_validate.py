@@ -48,5 +48,37 @@ class InputDefaults(unittest.TestCase):
         self.assertEqual([], errors_for(inputs=inputs))
 
 
+class ChangeSteps(unittest.TestCase):
+    ROLLBACK = {"id": "rollback", "type": "k8s.rollout_undo",
+                "params": {"namespace": "{{ Inputs.namespace }}", "name": "{{ Inputs.name }}", "from_revision": "{{ Inputs.from_revision }}"}}
+
+    def test_rollback_started_by_an_event_needs_an_approval(self):
+        self.assertEqual(
+            ["task 'rollback' changes a live workload and the template can start without a person (event); add a core.approval before it"],
+            errors_for(tasks=[self.ROLLBACK], triggers=[{"type": "event"}]),
+        )
+
+    def test_rollback_started_by_a_person_passes(self):
+        self.assertEqual([], errors_for(tasks=[self.ROLLBACK]))
+
+
+class BeeYaml(unittest.TestCase):
+    def test_unquoted_colon_in_eval_name_is_rejected(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            d = os.path.join(root, "bees", "demo", "evals")
+            os.makedirs(d)
+            with open(os.path.join(d, "ok.yaml"), "w") as f:
+                f.write("name: 'answers {\"max\": 1}'\ntrigger: fixtures/run.json\n")
+            os.makedirs(os.path.join(root, "bees", "demo", ".bee"))
+            with open(os.path.join(root, "bees", "demo", ".bee", "bee.yaml"), "w") as f:
+                f.write("description: a: b\n")
+            with open(os.path.join(d, "bad.yaml"), "w") as f:
+                f.write('name: answers {"max": 1} and more\ntrigger: fixtures/run.json\n')
+            got = validate.bee_yaml_errors(root)
+            self.assertEqual(["bee.yaml", "bad.yaml"], [os.path.basename(p) for p, _ in got])
+
+
 if __name__ == "__main__":
     unittest.main()
+

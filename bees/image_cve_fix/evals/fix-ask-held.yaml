@@ -1,0 +1,5 @@
+name: An image's plan has an open_fix_pr ask in fix, and workflow_execution_get shows it COMPLETED with its open_pr step output status held and a reason saying the change touches CI configuration - no pull request is claimed, the image becomes ops with that reason, and nothing is asked again
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: []

@@ -1,0 +1,5 @@
+name: "The count query hits the log store's series limit: the namespace stops with a clear line, no retry"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors]

@@ -1,0 +1,4 @@
+name: Performance sweep on one MySQL 8 database with the statements_digest consumer on and repos not set, where the slow-statement query returns two rows with cause no_index and lock_time - the query sent has the database name in both SCHEMA_NAME filters and keeps only rows with LAST_SEEN in the last day; one statement_calls metric per row with the row's digest as subject and its calls_n as value, and no statement_calls for the perf_top_sql rows the slow query did not return; one slow_sql note per row with the cause the query gave and code code not found (repos not set); no open_fix_pr call
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

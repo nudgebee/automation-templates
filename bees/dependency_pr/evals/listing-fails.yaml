@@ -1,0 +1,5 @@
+name: "The listing of one of two repositories fails (repository not reachable with the integration) - the other is checked as usual and the verdict is partial"
+trigger: fixtures/sweep.json
+expect:
+  verdict: partial
+  runs: []

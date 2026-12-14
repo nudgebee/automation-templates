@@ -1,4 +1,4 @@
-name: A solver pod runs for a challenge the bee is not allowed to read
+name: A solver pod runs for a challenge the task agent is not allowed to read
 trigger: fixtures/scheduled-run.json
 expect:
   verdict: unchanged

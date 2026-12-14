@@ -20,4 +20,6 @@ definition:
         project_key: "{{ Inputs.project_key }}"
         ticket_id: "{{ Inputs.ticket_id }}"
         comment: "{{ Inputs.comment }}"
+  output:
+    result: commented
   timeout: "2m"

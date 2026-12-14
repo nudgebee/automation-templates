@@ -1,0 +1,5 @@
+name: A member asks for a security review on an allowed repository - runs review_pr with the security lens
+trigger: fixtures/review-asked.json
+expect:
+  verdict: reviewed
+  runs: [review_pr]

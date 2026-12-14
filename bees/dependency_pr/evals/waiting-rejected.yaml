@@ -1,0 +1,5 @@
+name: "The plan holds a waiting verdict whose execution FAILED because the approval was rejected - the entry becomes declined, nothing posted, its finding says it wasn't posted"
+trigger: fixtures/sweep.json
+expect:
+  verdict: nothing_new
+  runs: []

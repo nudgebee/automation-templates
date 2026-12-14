@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on one SQL Server entry where both sql_errors queries fail with a permission error on VIEW SERVER STATE - sql_errors is neither in checked nor a finding, and evidence says why (the login); neither query is sent twice'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: partial

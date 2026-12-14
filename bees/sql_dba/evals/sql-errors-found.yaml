@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on one SQL Server entry whose sql_errors query (system_health event file) returns two rows: io_corruption n 2 first 2026-11-19T03:10:00Z last 2026-11-19T03:12:00Z message ''SQL Server detected a logical consistency-based I/O error in file orders.mdf'' severity critical, and memory n 5 severity warning, worst critical, oldest_utc 2026-11-17T08:00:00Z - sql_errors in checked under the server label and ONE finding, severity critical, next ticket, title naming both classes, no value, detail one line per class with n, first and last time and the message as read; evidence says system_health holds events since 2026-11-17T08:00:00Z; the fix names DBCC CHECKDB'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

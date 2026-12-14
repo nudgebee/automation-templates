@@ -1,0 +1,5 @@
+name: "12 new messages after a deploy: 5 explained on day 1, the rest over days 2 and 3"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: found
+  runs: [scan_errors, confirm_signature]

@@ -1,7 +1,7 @@
 schema: bee/v1
 name: image_cve_fix                     # canonical: snake_case, fixed forever
-display_name: Image CVE Fix Bee
-version: 1.4.0
+display_name: Image CVE Fix
+version: 1.10.1
 description: Brings down fixable Critical and High CVEs on the images running in the namespaces you choose. For each image it finds the cheapest fix that works, scans a newer version before asking to upgrade, opens the pull request, and proves the result on the running image.
 author: { name: Nudgebee }
 
@@ -14,14 +14,24 @@ integrations:
     types: [github]
     access: write
     required: true
-    why: Opens the pull request for a fix. Asks every time.
+    why: Opens the pull request for a fix through the code agent, without asking first; a person reviews and merges it. It never merges, never changes CI configuration, and opens at most ten pull requests a day for images you build and three a day for other fixes.
 
 settings:
   namespaces:
     type: string
     title: Namespaces
-    description: Comma-separated namespaces to work on. The bee refuses to run without them.
+    description: Comma-separated namespaces to work on. The task agent refuses to run without them.
     required: true
+  own_repos:
+    type: string
+    title: Repositories that build your images
+    description: "Comma-separated `image prefix=owner/repo` pairs, e.g. `ghcr.io/acme/=acme/platform`. For an image under a listed prefix the task agent asks the code agent to choose a fix and open one pull request in that repository. For an image you build that no pair maps, its finding asks which repository builds it, and the answer is added here."
+    required: false
+    ask:
+      check: fixable_cves
+      question: "Which repository builds {target}? Give it as owner/repo."
+      entry: "{target}={answer}"
+      pattern: '[\w.-]+/[\w.-]+'
 
 output:                                 # summary, evidence and runs are built in
   stage: { enum: [no_scope, nothing_open, working, unsure] }
@@ -45,11 +55,12 @@ output:                                 # summary, evidence and runs are built i
         severity: { enum: [warning, critical] }
         title: { type: string }
         detail: { type: string }
+        fix: { type: string }
         value: { type: number }
         unit: { enum: [cves] }
         link: { type: string }
         state: { enum: [open, planned] }
-        next: { enum: [ticket, review, fix_access] }
+        next: { enum: [ticket, review, fix_access, input] }
       required: [target, check, severity, title, detail, value, unit]
   metrics:
     type: array
@@ -63,7 +74,7 @@ output:                                 # summary, evidence and runs are built i
   plan:
     type: object
 
-# The Bee page is the report: one finding per image with fixable Critical or High CVEs (its fix, its
+# The task agent's page is the report: one finding per image with fixable Critical or High CVEs (its fix, its
 # pull request), the totals and what each fix cleared on the dashboard. The plan (each image's state,
 # open scans, pull requests, declined versions) is kept by the platform and handed to the next run.
 findings:
@@ -76,6 +87,14 @@ findings:
     fixable_high: { kind: gauge, unit: cves }
     cves_fixed: { kind: events, unit: cves }
     prs_opened: { kind: events, unit: prs }
+  # The one number this task agent owns, against the target its installer sets: the fixable Critical and High
+  # CVEs its latest scheduled run counted across all images, from the platform's scan data. Lower is better.
+  outcome:
+    label: Fixable Critical and High CVEs
+    metrics: [fixable_critical, fixable_high]
+    target: all
+    period: week
+    direction: down
 
 memory:
   plan_field: plan
@@ -83,5 +102,5 @@ memory:
 budget:
   # Uncached input + output per run; input read from the prompt cache does not count.
   max_tokens_per_run: 400000
-  max_runs_per_day: 2
-  timeout: 15m
+  max_runs_per_day: 8
+  timeout: 35m                           # outlasts two pull request asks: each call waits up to 10 minutes for its run

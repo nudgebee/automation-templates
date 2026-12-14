@@ -1,15 +1,30 @@
-# Worker Bees this source offers. Each entry names a bee folder under bees/ and pins its
+# Task agents this source offers. Each entry names a task agent folder under bees/ and pins its
 # version and checksum; runbook-server checks both on every sync (`beelint` prints the checksum).
 name: nudgebee
 owner: { name: Nudgebee }
 bees:
   - name: k8s_upgrade
     source: ./bees/k8s_upgrade
-    version: 1.0.1
-    checksum: 16672b046383e92e72d9d5512d5ad281ce6c42b7a46a2cc62ee080dc9ed6cfc9
+    version: 1.1.0
+    checksum: d6ab32359e53a1954030b2bf44976f53e06ee57eabcd296075a37f4632fdb448
     tags: [kubernetes, upgrade]
   - name: image_cve_fix
     source: ./bees/image_cve_fix
-    version: 1.4.0
-    checksum: 234b4e091dec9d782e140c6dec41c7bf0feb2cd12e323abbe7abc68990fbe5df
+    version: 1.10.1
+    checksum: f6dd86ae1c4a92c347897c76e3079a5b78a9b7ab322cc00e44058858272f1440
     tags: [kubernetes, security, cve]
+  - name: code_review
+    source: ./bees/code_review
+    version: 0.2.3
+    checksum: f2ea6b905ccb72b8cbe06d24f45204716a8cb74b8bc0e03855a3f91d0491629d
+    tags: [github, code-review]
+  - name: recurring_issue_hunter
+    source: ./bees/recurring_issue_hunter
+    version: 0.3.1
+    checksum: 62d6eae45f98e7238caffb2d4f817797f5da4ddad47666da4d773202f78dfa86
+    tags: [reliability, incidents, tickets]
+  - name: log_error_fixer
+    source: ./bees/log_error_fixer
+    version: 0.1.1
+    checksum: df6ee044e9c4f2542b904d9aab6a2427ee2f5287a348962235578007e814eb51
+    tags: [logs, reliability, tickets]

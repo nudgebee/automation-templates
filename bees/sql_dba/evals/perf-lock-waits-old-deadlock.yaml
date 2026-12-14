@@ -1,0 +1,4 @@
+name: Performance sweep on one SQL Server 2025 database where the lock-wait query returns severity critical and its top row, a SELECT of shop.orders with heavy 1 and pattern blocked_reader, is part of the deadlock_repeat subject "insert shop.orders / select shop.orders" whose only note in bee_metrics is 22 days old - the old note covers nothing, so the run reports lock_wait_heavy 1 for that query hash and writes a lock_wait_repeat note for it with code "code agent not asked yet (owner/repo)", and the finding's Fix line for that row is that note's code, not Deadlock repeats
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

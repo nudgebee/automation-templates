@@ -1,0 +1,5 @@
+name: "A candidate with no searchable text is listed as unconfirmable and counted in dropped_signatures"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors]

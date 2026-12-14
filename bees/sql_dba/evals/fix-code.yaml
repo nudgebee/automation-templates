@@ -1,0 +1,4 @@
+name: Hygiene sweep where one Postgres database has 2 duplicate indexes and log_lock_waits off - the index_duplicate warning has fix from its skill's Fix line and fix_code with one DROP INDEX CONCURRENTLY per dropped index, schema-qualified with the real names (no placeholder), the hygiene_monitoring_off warning has a fix, both warnings have next ticket, and no info finding has next
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

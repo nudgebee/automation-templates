@@ -1,4 +1,4 @@
-# K8s Upgrade Bee
+# K8s Upgrade
 
 Does the work of a Kubernetes minor version upgrade, one cluster at a time:
 
@@ -13,7 +13,7 @@ It never upgrades a cluster itself, never merges, and never reopens a pull reque
 Needs: a tracker (GitHub, GitLab or Jira) for the plan. Optional: a GitHub or GitLab integration for the pull requests, and the Argo CD integration to read Applications. Without it, the agent needs read access to Applications and Flux objects through the agent's `runner.customClusterRoleRules`.
 
 Before installing:
-- Link the tracker's and the repos' GitHub or GitLab integration to every cluster account the bee is installed on. The bee reads the tracker and the repositories through that link, and without it those reads are refused.
+- Link the tracker's and the repos' GitHub or GitLab integration to every cluster account the task agent is installed on. The task agent reads the tracker and the repositories through that link, and without it those reads are refused.
 - `tracker_project` must be exactly the repository (owner/name) or Jira key where the issues should go.
 
 Limits in this version: pull requests go to github.com or GitLab (not GitHub Enterprise), and the step that opens them runs on amd64 nodes.

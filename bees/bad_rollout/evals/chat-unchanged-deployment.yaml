@@ -1,0 +1,5 @@
+name: "Asked in chat about a Deployment with no new version in 3 hours"
+trigger: fixtures/chat-unchanged-deployment.json
+expect:
+  verdict: not_caused_by_change
+  runs: []

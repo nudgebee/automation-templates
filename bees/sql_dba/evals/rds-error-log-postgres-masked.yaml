@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on a PostgreSQL database orders with an aws resources entry and logs [postgresql], where the Logs Insights query answers Complete with hit ''remaining connection slots are reserved'' n 40 and line ''2026-12-10 05:12:01 UTC:203.0.113.7(51522):app_user@orders:[4121]:FATAL: remaining connection slots are reserved'' - ONE finding, severity warning, whose detail gives the line with <host> for the address and <user>@<db> for app_user@orders'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

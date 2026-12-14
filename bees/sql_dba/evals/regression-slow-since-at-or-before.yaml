@@ -1,0 +1,4 @@
+name: 'Performance sweep on one SQL Server database orders where a regressed query has no note and the slow_since query answers slow_case at_or_before with slow_since 2026-11-13T00:00:00Z - the note says ''slow at or before 2026-11-13T00:00:00Z'', sends none of the around-then reads, and the plan entry is frozen (case at_or_before)'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

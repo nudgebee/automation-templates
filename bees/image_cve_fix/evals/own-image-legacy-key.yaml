@@ -1,0 +1,5 @@
+name: Two own images carry the same fix_key from an older version (acme-own-api-web-202601010600) and no fix or pr - each is asked with a new key of its own (acme-own-api-r1, acme-own-web-r1), and the shared old key is not used
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: unchanged
+  runs: [open_image_fix_pr, open_image_fix_pr]

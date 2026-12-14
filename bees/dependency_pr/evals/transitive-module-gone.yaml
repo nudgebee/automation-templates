@@ -1,0 +1,8 @@
+name: "A grouped update of 24 npm packages whose lint job fails with error TS2307 Cannot find module '@opentelemetry/sdk-trace-base' - caused by the update even though no bumped package is named sdk-trace-base; post_verdict with verdict needs_change, change saying to hold the OpenTelemetry packages at their previous versions or move to the 3.x SDK"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]
+  inputs:
+    post_verdict:
+      verdict: needs_change

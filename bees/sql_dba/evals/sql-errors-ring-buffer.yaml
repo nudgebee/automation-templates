@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on a SQL Server 2016 entry where the sql_errors event-file query fails (fn_xe_file_target_read_file has no timestamp_utc column) - the ring-buffer query is sent instead, once, and its answer (one fatal_other row, severity 22, warning) gives one sql_errors finding, severity warning, next ticket'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

@@ -1,0 +1,5 @@
+name: "A reported error still logged yesterday is re-stated with a fresh count"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [scan_errors]

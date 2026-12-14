@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources billing=gcp:prod-gcp:acme-prod:billing-pg, where billing''s preflight gives incident_since_utc 2026-11-19T04:00:00Z and the operations list (filter copied as written, with that time, --verbosity=error) answers one FAILOVER DONE at 2026-11-19T22:14:03Z and one BACKUP_VOLUME DONE with error code BACKUP_FAILED at 2026-11-20T02:00:11Z - one cloudsql_incidents finding on billing, severity warning, next ticket, titled 2 Cloud SQL incidents since 2026-11-19T04:00:00Z, detail one line per row as read, and a fix naming both what failed the primary and the failed backup''s error and free storage'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

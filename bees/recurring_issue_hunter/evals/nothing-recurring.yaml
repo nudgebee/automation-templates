@@ -1,0 +1,5 @@
+name: No group fired in 3 of the last 4 weeks
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: none
+  runs: [find_recurring]

@@ -61,12 +61,13 @@ TASK_TYPES = {
     # kubernetes
     "k8s.cli", "k8s.continuous_rightsize", "k8s.horizontal_rightsize",
     "k8s.node_graceful_shutdown", "k8s.pod_delete", "k8s.pv_rightsize",
-    "k8s.vertical_rightsize", "k8s.workload_restart",
+    "k8s.rollout_undo", "k8s.vertical_rightsize", "k8s.workload_restart",
     # cloud CLIs (canonical + aliases)
     "cloud.aws.cli", "cloud.azure.cli", "cloud.gcp.cli", "cloud.k8s.cli",
     "aws.cli", "azure.cli", "gcp.cli",
     # cicd / mq / scm
     "cicd.argocd.cli", "mq.rabbitmqadmin.cli", "scm.github.cli", "scm.gitlab.cli",
+    "scm.github.open_pull_request",
     # observability
     "observability.logs", "observability.log_groups", "observability.metrics",
     "observability.traces",
@@ -88,6 +89,7 @@ TRIGGER_TYPES = {"schedule", "manual", "webhook", "event", "optimization"}
 CHANGE_TASK_TYPES = {
     "k8s.workload_restart", "k8s.vertical_rightsize", "k8s.horizontal_rightsize",
     "k8s.pv_rightsize", "k8s.pod_delete", "k8s.node_graceful_shutdown",
+    "k8s.rollout_undo",
 }
 ARGOCD_CHANGE_RE = re.compile(r"\bapp\s+(sync|rollback|delete|set|patch)\b")
 UNATTENDED_TRIGGERS = {"webhook", "event", "schedule"}
@@ -229,6 +231,21 @@ def _duration_seconds(s):
                for num, _frac, unit in re.findall(r"(\d+(\.\d+)?)(ns|us|µs|ms|s|m|h)", s))
 
 
+def bee_yaml_errors(root=ROOT):
+    """Every YAML file of a task agent pack must parse: the platform reads them all
+    when it loads the pack (evals included), and one bad file refuses the whole pack."""
+    out = []
+    paths = []
+    for d, _, names in os.walk(os.path.join(root, "bees")):  # os.walk enters .bee/, glob does not
+        paths += [os.path.join(d, n) for n in names if n.endswith((".yaml", ".yml"))]
+    for path in sorted(paths):
+        try:
+            yaml.safe_load(open(path, "rb").read())
+        except yaml.YAMLError as e:
+            out.append((path, f"invalid YAML: {str(e).splitlines()[0]}"))
+    return out
+
+
 def main():
     schema = json.load(open(SCHEMA_PATH))
     files = sorted(glob.glob(TEMPLATES_GLOB))
@@ -265,6 +282,10 @@ def main():
         for msg in validate_workflow_semantics(doc, rel):
             print(f"::error file={path}::{msg}")
             errors += 1
+
+    for path, msg in bee_yaml_errors():
+        print(f"::error file={path}::{msg}")
+        errors += 1
 
     if errors:
         print(f"\n{errors} validation error(s).", file=sys.stderr)

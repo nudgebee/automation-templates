@@ -1,0 +1,4 @@
+name: 'Hygiene sweep with resources orders-db=aws:prod-aws:us-east-1:orders-db, run on prod-aws, which also holds the orders-db SQL integration - the first call, sts with no account, answers "[account: prod-aws]"; orders-db preflight answers can_write 2 - not a source-account run, since the failure is the login and not a missing integration: one read_only critical finding with the login in detail, the database skipped, verdict partial'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: partial

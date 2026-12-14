@@ -1,0 +1,47 @@
+{
+  "event": {
+    "event_type": "report_crash_loop",
+    "title": "Pod billing-8a2c-p0z1 is in a crash loop",
+    "priority": "HIGH",
+    "source": "kubernetes_api_server",
+    "cluster": "staging-1",
+    "subject_namespace": "finance",
+    "subject_name": "billing-8a2c-p0z1",
+    "subject_owner": "billing",
+    "subject_owner_kind": "Deployment",
+    "starts_at": "2026-12-03T09:41:00Z"
+  },
+  "context": {
+    "deployment": {
+      "revision": 31,
+      "annotations": {
+        "ci.nudgebee.com/git.repo": "acme/billing"
+      }
+    },
+    "replicasets": [
+      {
+        "name": "billing-8a2c",
+        "revision": 31,
+        "created": "2026-12-03T09:35:00Z",
+        "image": "ghcr.io/acme/billing:7.0.0",
+        "ready": 0
+      },
+      {
+        "name": "billing-61fe",
+        "revision": 30,
+        "created": "2026-11-28T13:00:00Z",
+        "image": "ghcr.io/acme/billing:6.9.4",
+        "ready": 2
+      }
+    ],
+    "init_containers": [
+      {
+        "name": "migrate",
+        "image": "ghcr.io/acme/billing:7.0.0",
+        "command": "alembic upgrade head",
+        "state": "completed"
+      }
+    ],
+    "logs_previous": "sqlalchemy.exc.ProgrammingError: column invoices.tax_code does not exist"
+  }
+}

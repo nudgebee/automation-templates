@@ -1,0 +1,5 @@
+name: Today run with no questions asked yet today - records nothing and runs nothing
+trigger: fixtures/today-run.json
+expect:
+  verdict: none
+  runs: []

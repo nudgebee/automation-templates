@@ -1,0 +1,4 @@
+name: Hygiene sweep where resources is orders-db=aws:prod-aws:us-east-1:orders-dbb (a typo) and describe-db-instances answers DBInstanceNotFound - one resource warning finding on orders-db titled RDS orders-dbb not found in us-east-1 whose fix is to correct the resources entry, with no next; no other AWS call for orders-db; orders-db's SQL hygiene checks all still run and are in checked; rds_sources and rds_events are not run, which makes the verdict partial
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: partial

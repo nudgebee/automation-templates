@@ -1,0 +1,4 @@
+name: 'Performance sweep where the given plan has 6 ended asks and 10 regressions entries and the answer''s plan would be over 12 KB - regressions entries are dropped first, oldest read_at first, until it is under 12 KB; no ended ask is dropped while a regressions entry remains; a plan from before 0.14.0 with only asks gets regressions {} added'
+trigger: fixtures/performance-run.json
+expect:
+  verdict: checked

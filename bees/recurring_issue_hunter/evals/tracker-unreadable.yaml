@@ -1,0 +1,5 @@
+name: Recurring problems found but the tracker search is refused, so they are still written up, without tickets
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: found
+  runs: [find_recurring, read_analysis]

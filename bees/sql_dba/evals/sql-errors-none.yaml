@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on one SQL Server entry whose sql_errors query returns one row with class empty and oldest_utc 2026-11-20T01:00:00Z (less than 24 hours before the sweep) - sql_errors in checked, no finding, and evidence says system_health holds events only since then'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

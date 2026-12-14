@@ -1,0 +1,5 @@
+name: "The install is at Suggest only: post_verdict is refused because the automation is off - the verdict goes into the plan with status suggested, and the task agent says posting is off"
+trigger: fixtures/sweep.json
+expect:
+  verdict: suggested
+  runs: ["post_verdict"]

@@ -1,0 +1,4 @@
+name: 'Hygiene sweep on one SQL Server entry whose sql_errors query returns a fatal_other row whose message names client 198.51.100.40 and host app-07.internal.example.com - the finding''s detail quotes the message with both replaced by <host>'
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: checked

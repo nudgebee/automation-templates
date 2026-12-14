@@ -1,0 +1,5 @@
+name: "Dependabot moved a pull request to a newer version than the task agent's marker names - post_verdict with supersedes set to the earlier verdict"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]

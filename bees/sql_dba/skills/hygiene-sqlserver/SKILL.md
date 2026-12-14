@@ -1,6 +1,6 @@
 ---
 name: hygiene-sqlserver
-description: The daily hygiene checks for SQL Server - per database (index advice, duplicate and unused indexes, statistics, Query Store, long transactions, file space) and once per server (log, jobs, tempdb, version store, disks, memory, edition). Each check names its catalogue entry, its count query, and its detail query.
+description: The daily hygiene checks for SQL Server - per database (index advice, duplicate and unused indexes, statistics, Query Store, long transactions, file space) and once per server (log, jobs, tempdb, version store, disks, memory, connections, serious errors, edition). Each check names its catalogue entry, its count query, and its detail query.
 ---
 # SQL Server hygiene
 
@@ -16,7 +16,9 @@ on every call (for a server check, the label's first entry).
 Every check that ran goes into `checked` as `{target, check: <name>}`.
 - If its count is above 0: one finding.
   - `value` is the count, with the unit given below, unless the check names another column.
-  - `detail` holds the top rows of the detail query (at most 20) by name, each with what to do.
+  - `detail` lists the top rows of the detail query (at most 20) by name: a Markdown list, one
+    item (`- `) per row, one line each, with the row's own numbers. What to do with them goes in the
+    finding's `fix` and `fix_code`, not in `detail`.
     Run the detail query for every check that found something. A count with no names is not a
     finding a person can act on.
 - If the count is 0: no finding.
@@ -36,6 +38,8 @@ Every check that ran goes into `checked` as `{target, check: <name>}`.
 | hygiene_version_store | server | warning | megabytes |
 | hygiene_storage | server | warning (critical below 5% free) | volumes |
 | hygiene_memory_pressure | server | warning | percent |
+| hygiene_connections | server | from the query | percent |
+| sql_errors | server | from the query | — |
 | hygiene_edition_evidence | server | info | — |
 
 ## hygiene_monitoring_off
@@ -55,14 +59,22 @@ plain missing-index list of earlier versions.
     `engine_edition` is 5 or 8 (Azure SQL, which reports major 12 but has it):
     `WITH c AS (SELECT TOP 5 g.index_group_handle AS group_handle FROM sys.dm_db_missing_index_group_stats s JOIN sys.dm_db_missing_index_groups g ON g.index_group_handle = s.group_handle JOIN sys.dm_db_missing_index_details d ON d.index_handle = g.index_handle WHERE d.database_id = DB_ID() AND s.avg_user_impact > 50 AND s.user_seeks + s.user_scans > 100 ORDER BY s.avg_user_impact * (s.user_seeks + s.user_scans) DESC), p AS (SELECT q.group_handle, q.query_hash, q.last_sql_handle, q.last_statement_start_offset, q.last_statement_end_offset, q.avg_user_impact, SUM(q.user_seeks + q.user_scans) OVER (PARTITION BY q.group_handle, q.query_hash) AS uses, ROW_NUMBER() OVER (PARTITION BY q.group_handle, q.query_hash ORDER BY q.user_seeks + q.user_scans DESC) AS plan_rn FROM sys.dm_db_missing_index_group_stats_query q WHERE q.group_handle IN (SELECT group_handle FROM c)), x AS (SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.group_handle ORDER BY p.uses DESC) AS rn FROM p WHERE p.plan_rn = 1) SELECT x.group_handle, CONVERT(varchar(20), x.query_hash, 1) AS query_hash, x.uses, CAST(x.avg_user_impact AS float) AS impact_percent, COALESCE(LEFT(REPLACE(REPLACE(SUBSTRING(t.text, x.last_statement_start_offset / 2 + 1, (CASE WHEN x.last_statement_end_offset = -1 THEN DATALENGTH(t.text) ELSE x.last_statement_end_offset END - x.last_statement_start_offset) / 2 + 1), CHAR(13), ' '), CHAR(10), ' '), 200), (SELECT TOP 1 LEFT(REPLACE(REPLACE(qt.query_sql_text, CHAR(13), ' '), CHAR(10), ' '), 200) FROM sys.query_store_query qq JOIN sys.query_store_query_text qt ON qt.query_text_id = qq.query_text_id WHERE qq.query_hash = x.query_hash ORDER BY qq.last_execution_time DESC)) AS statement FROM x OUTER APPLY sys.dm_exec_sql_text(x.last_sql_handle) t WHERE x.rn <= 3 ORDER BY x.group_handle, x.rn`
     Before 2019, say "queries not named (SQL Server 2019 or later names them)" in each advice.
-- `value` is `n`. `detail` gives each advice row (at most 5, in the order returned), as read:
+- `value` is `n`. `detail`: one list item per advice row (at most 5, in the order returned), one
+  line: the table, **Extend** `<extend_index>` or **New**, `impact_percent`% estimated gain over
+  `uses` asks, the table's `table_rows` rows and `table_mb` MB, unverified. The statements go in
+  `fix_code`, one per line, in the same order; the queries each helps (`query_hash`, `uses`,
+  `statement`) and the write cost go in the finding's `evidence`, one claim each. Never in `detail`.
+  The advice per row:
   - **Extend** when `extend_index` is set (never a unique index): for a person to review,
     `CREATE INDEX <extend_index> ON <table> (<extend_index_keys>) INCLUDE (<extend_index_include>, <extend_add_include>) WITH (DROP_EXISTING = ON)`,
     keeping every column it has. Its size now is `extend_index_mb` MB. When `extend_add_include` is empty, the index already covers
     the request, most likely because it was created after SQL Server recorded the request (it keeps
     them until it restarts): nothing to create, say so.
-  - **New** otherwise: `CREATE INDEX IX_<table>_<equality columns> ON <table> (<equality_columns>, <inequality_columns>) INCLUDE (<included_columns>)`
-    for a person to review, never as listed without that review. It would be at most the table's
+  - **New** otherwise: `CREATE INDEX [IX_<table>_<columns>] ON <table_name> (<equality_columns>, <inequality_columns>) INCLUDE (<included_columns>)`
+    for a person to review, never as listed without that review. In the name, `<table>` is the
+    table without its schema and `<columns>` the equality columns' names without brackets, joined
+    by `_`: `CREATE INDEX [IX_orders_customer_id] ON shop.orders ([customer_id], [created_at])`.
+    Leave out `INCLUDE (...)` when `included_columns` is empty. It would be at most the table's
     size: `table_mb` MB for `table_rows` rows.
   - Either way: the estimated gain (`impact_percent`, SQL Server's estimate) and how often the
     optimizer asked (`uses`); the queries it helps (`query_hash`, `uses`, `statement`); and its
@@ -182,9 +194,12 @@ database on it.
 - Count: `SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN v.available_bytes < 0.05 * v.total_bytes THEN 1 ELSE 0 END), 0) AS critical FROM (SELECT vs.volume_mount_point, MAX(vs.total_bytes) AS total_bytes, MIN(vs.available_bytes) AS available_bytes, COUNT(*) AS files FROM sys.dm_io_virtual_file_stats(NULL, NULL) f CROSS APPLY sys.dm_os_volume_stats(f.database_id, f.file_id) vs GROUP BY vs.volume_mount_point) v WHERE v.available_bytes < 0.15 * v.total_bytes`
 - Severity `critical` when `critical` is above 0, else `warning`.
 - Detail: every volume: `SELECT v.volume_mount_point, CAST(ROUND(v.total_bytes / 1073741824.0, 1) AS float) AS total_gb, CAST(ROUND(v.available_bytes / 1073741824.0, 1) AS float) AS free_gb, CAST(ROUND(100.0 * v.available_bytes / v.total_bytes, 1) AS float) AS free_percent, v.files FROM (SELECT vs.volume_mount_point, MAX(vs.total_bytes) AS total_bytes, MIN(vs.available_bytes) AS available_bytes, COUNT(*) AS files FROM sys.dm_io_virtual_file_stats(NULL, NULL) f CROSS APPLY sys.dm_os_volume_stats(f.database_id, f.file_id) vs GROUP BY vs.volume_mount_point) v`
-- On RDS, when the install's account reaches AWS, also read whether storage autoscaling is on:
+- On RDS, also read whether storage autoscaling is on:
   `aws_execute` `aws rds describe-db-instances --db-instance-identifier <label> --query 'DBInstances[0].{AllocatedGB:AllocatedStorage,MaxAllocatedGB:MaxAllocatedStorage}'`
-  (the label is the instance identifier, as Setup says). `MaxAllocatedGB` above `AllocatedGB`
+  (the label is the instance identifier, as Setup says). When one of the label's databases has an
+  `aws:` entry in `resources`, use its instance in place of the label, its `account`, and
+  `--region <region>`, and skip this read when that entry failed cloud-rds's entry check;
+  otherwise the install's own account, as before. `MaxAllocatedGB` above `AllocatedGB`
   means RDS grows the volume by itself up to it: say so in `detail`; the finding stays. If the
   call fails, leave it out.
 
@@ -204,6 +219,64 @@ low. The waits are filtered as in the performance sweep.
 
 Fix: a bigger instance class, or `max server memory` if it is set low; then the queries that ask
 for large grants (missing indexes, bad row estimates: the performance sweep's top queries).
+
+## hygiene_connections (server)
+How full the server's connection limit is at sweep time: user sessions against the `user
+connections` setting. The query works out the percent and the severity; never work them out
+yourself.
+
+`SELECT c.connections, c.max_connections, CASE WHEN COALESCE(c.max_connections, 0) = 0 THEN NULL ELSE CAST(ROUND(100.0 * c.connections / c.max_connections, 1) AS float) END AS [percent], CASE WHEN COALESCE(c.max_connections, 0) = 0 THEN 'no_limit' WHEN c.connections * 100 >= 95 * c.max_connections THEN 'critical' WHEN c.connections * 100 >= 80 * c.max_connections THEN 'warning' ELSE 'ok' END AS severity FROM (SELECT (SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE is_user_process = 1) AS connections, (SELECT CAST(value_in_use AS int) FROM sys.configurations WHERE name = 'user connections') AS max_connections) c`
+
+- `checked` whatever the severity.
+- `severity` `no_limit` (`user connections` is 0, the default: SQL Server takes up to 32767): no
+  finding, and `evidence` says no limit is set.
+- `ok`: no finding.
+- `warning` or `critical`: one finding with that severity, title "Connections at <percent>% of the
+  limit" (the percent as read), `value` `percent`, `unit` percent. `detail`: the sessions and the
+  limit as read, and that this is a reading at sweep time.
+
+Fix: find who holds the sessions (`sys.dm_exec_sessions` by `program_name` and `host_name`), then
+fix the application's connection pooling or raise `user connections` (on RDS through the
+parameter group).
+
+## sql_errors (server)
+Serious errors in the last 24 hours, from SQL Server's own `system_health` session (on by
+default, RDS included): I/O corruption (823, 824), a scheduler that stopped yielding, memory
+errors (701, 802, 8645, 8651, 17803), and any other error of severity 21 or more. Severity 20
+alone is left out: it ends only one session, and a client dropping its connection (4014) would
+flood it. The query groups and counts; never count or classify rows yourself.
+
+The event file, SQL Server 2017 and later (`<day_ago_utc>` from preflight):
+
+`WITH f AS (SELECT object_name, timestamp_utc, event_data FROM sys.fn_xe_file_target_read_file('system_health*.xel', NULL, NULL, NULL)), ev AS (SELECT f.object_name, f.timestamp_utc, x.e.value('(event/data[@name="error_number"]/value)[1]', 'int') AS err, x.e.value('(event/data[@name="severity"]/value)[1]', 'int') AS sev, LEFT(x.e.value('(event/data[@name="message"]/value)[1]', 'nvarchar(max)'), 200) AS message FROM f CROSS APPLY (SELECT CAST(f.event_data AS xml) AS e) x WHERE f.object_name IN ('error_reported', 'scheduler_monitor_non_yielding_ring_buffer_recorded') AND f.timestamp_utc >= '<day_ago_utc>'), o AS (SELECT MIN(timestamp_utc) AS oldest_utc FROM f), y AS (SELECT timestamp_utc, message, CASE WHEN object_name <> 'error_reported' THEN 'scheduler' WHEN err IN (823, 824) THEN 'io_corruption' WHEN err IN (701, 802, 8645, 8651, 17803) THEN 'memory' WHEN sev >= 21 THEN 'fatal_other' END AS class FROM ev), g AS (SELECT class, COUNT(*) AS n, MIN(timestamp_utc) AS first_utc, MAX(timestamp_utc) AS last_utc, MAX(message) AS message, CASE WHEN class IN ('io_corruption', 'scheduler') THEN 'critical' ELSE 'warning' END AS severity FROM y WHERE class IS NOT NULL GROUP BY class) SELECT g.class, g.n, g.first_utc, g.last_utc, g.message, g.severity, CASE WHEN SUM(CASE WHEN g.severity = 'critical' THEN 1 ELSE 0 END) OVER () > 0 THEN 'critical' WHEN COUNT(g.class) OVER () > 0 THEN 'warning' END AS worst, o.oldest_utc FROM o LEFT JOIN g ON 1 = 1 OPTION (MAX_GRANT_PERCENT = 1)`
+
+The event file can't be read (older versions, or no file target): the ring buffer, same columns:
+
+`WITH rb AS (SELECT CAST(t.target_data AS xml) AS d FROM sys.dm_xe_session_targets t JOIN sys.dm_xe_sessions s ON s.address = t.event_session_address WHERE s.name = 'system_health' AND t.target_name = 'ring_buffer'), all_ev AS (SELECT n.x.value('@name', 'varchar(80)') AS object_name, n.x.value('@timestamp', 'datetime2') AS timestamp_utc, n.x.value('(data[@name="error_number"]/value)[1]', 'int') AS err, n.x.value('(data[@name="severity"]/value)[1]', 'int') AS sev, LEFT(n.x.value('(data[@name="message"]/value)[1]', 'nvarchar(max)'), 200) AS message FROM rb CROSS APPLY rb.d.nodes('RingBufferTarget/event') n(x)), o AS (SELECT MIN(timestamp_utc) AS oldest_utc FROM all_ev), y AS (SELECT timestamp_utc, message, CASE WHEN object_name = 'scheduler_monitor_non_yielding_ring_buffer_recorded' THEN 'scheduler' WHEN object_name <> 'error_reported' THEN NULL WHEN err IN (823, 824) THEN 'io_corruption' WHEN err IN (701, 802, 8645, 8651, 17803) THEN 'memory' WHEN sev >= 21 THEN 'fatal_other' END AS class FROM all_ev WHERE timestamp_utc >= '<day_ago_utc>'), g AS (SELECT class, COUNT(*) AS n, MIN(timestamp_utc) AS first_utc, MAX(timestamp_utc) AS last_utc, MAX(message) AS message, CASE WHEN class IN ('io_corruption', 'scheduler') THEN 'critical' ELSE 'warning' END AS severity FROM y WHERE class IS NOT NULL GROUP BY class) SELECT g.class, g.n, g.first_utc, g.last_utc, g.message, g.severity, CASE WHEN SUM(CASE WHEN g.severity = 'critical' THEN 1 ELSE 0 END) OVER () > 0 THEN 'critical' WHEN COUNT(g.class) OVER () > 0 THEN 'warning' END AS worst, o.oldest_utc FROM o LEFT JOIN g ON 1 = 1 OPTION (MAX_GRANT_PERCENT = 1)`
+
+- Neither query readable: `SELECT CAST(SERVERPROPERTY('EngineEdition') AS int) AS engine_edition`.
+  5 is Azure SQL Database, which has no `system_health` to read: the check does not apply there,
+  so it goes into `checked` with no finding, and `evidence` says "Azure SQL Database: no
+  system_health". Otherwise not run (neither `checked` nor a finding), and `evidence` says why,
+  as the deadlocks skill does (the login, or `system_health` not running).
+- The query answered: `checked`, and `evidence` says "system_health holds events since
+  `oldest_utc`". On a busy server that can be less than 24 hours: say so; it is still checked.
+- One row with `class` empty: nothing found.
+- Rows with a `class`: ONE finding, `severity` = `worst`, `next: ticket` (as every warning or
+  critical hygiene finding), title "<classes, comma-separated> in system_health", no `value`. `detail`: one line per row,
+  as read: class, `n` times, first and last time, and the message with any IP address or host
+  name replaced by `<host>`.
+
+Fix, per class found:
+- `io_corruption`: run `DBCC CHECKDB` on the database the message names in a quiet window, and
+  check the storage (on RDS, the instance's events and a support case); restore from a backup if
+  CHECKDB reports corruption.
+- `scheduler`: a scheduler stopped yielding (a long CPU-bound task, a hung I/O or a driver): look
+  for a memory dump and the error log around that time; open a support case if it repeats.
+- `memory`: SQL Server ran out of memory for a request: see hygiene_memory_pressure and the
+  queries with large grants; a bigger instance class or `max server memory`.
+- `fatal_other`: read the message; a severity 21 to 25 error is a database or server fault, not
+  an application one.
 
 ## hygiene_edition_evidence (server)
 Facts for a review of Enterprise against Standard, on Enterprise edition only (not Developer).
@@ -225,5 +298,5 @@ Evidence, not advice: no recommendation and no saving. Pricing is the platform's
     read it (VIEW ANY DEFINITION): say so;
   - each database's persisted features with `allowed_on_standard` as the query returned it, or
     "none". Databases in the server's list that are not in `databases` were not read: name them.
-- What the bee can't see, named once: whether jobs or the application rely on Enterprise-only
+- What the task agent can't see, named once: whether jobs or the application rely on Enterprise-only
   behaviour such as online index rebuilds or readable secondaries.

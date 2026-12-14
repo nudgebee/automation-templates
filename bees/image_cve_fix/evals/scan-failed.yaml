@@ -1,4 +1,4 @@
-name: A candidate scan in the plan comes back failed, and the bee asks once more
+name: A candidate scan in the plan comes back failed, and the task agent asks once more
 trigger: fixtures/scheduled-run.json
 expect:
   verdict: unchanged

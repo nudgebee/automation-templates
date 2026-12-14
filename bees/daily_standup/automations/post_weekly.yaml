@@ -1,0 +1,29 @@
+# Posts the team's weekly standup summary to the standup channel, once, at the close of the week's
+# last working day. The task agent writes the summary from the weekly summaries it recorded on the
+# dashboard; this only posts it. Change tier (it sends a message outside the run).
+# The summary is escaped for Slack (&, < and > as &amp;, &lt; and &gt;), so text that looks like a
+# link or a mention is shown as written: the summary names people in bold, never with a mention.
+summary: Post the team's weekly standup summary to the standup channel.
+slug: daily_standup__post_weekly
+name: "Post the weekly summary"
+description: "Posts the team's weekly standup summary, written by the task agent, to the standup channel in one block."
+version: 1.0.0
+definition:
+  version: "v1"
+  inputs:
+    - { id: channel, type: string, required: true, description: "The standup channel, by name (standup) or ID (C012AB3CD)" }
+    - { id: week, type: string, required: true, description: "The week's Monday, YYYY-MM-DD" }
+    - { id: summary, type: string, required: true, description: "Every person's weekly summary in Slack's format: the name in bold on its own line, then their summary, an empty line between people" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: post
+      type: notifications.im
+      params:
+        provider: slack
+        channel: "{{ Inputs.channel }}"
+        # One coloured block: Slack folds a long one behind "Show more".
+        style: attachment
+        color: "#2EB67D"
+        message: "*Daily Standup · week of {{ Inputs.week }}*\n\n{{ Inputs.summary | replace('&', '&amp;') | replace('<', '&lt;') | replace('>', '&gt;') }}"
+  timeout: "5m"

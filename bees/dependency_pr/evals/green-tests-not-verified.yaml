@@ -1,0 +1,8 @@
+name: "terser patch in /app, every check green, but the app job's log says Tests: 438 failed behind continue-on-error and the base branch has no App CI run in the last 7 days - post_verdict with verdict safe and tests saying not verified and why"
+trigger: fixtures/sweep.json
+expect:
+  verdict: commented
+  runs: ["post_verdict"]
+  inputs:
+    post_verdict:
+      verdict: safe

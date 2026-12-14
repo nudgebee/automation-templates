@@ -17,6 +17,7 @@ tools:                                  # built-in tools, used to read
   - github_execute
   - gitlab_execute
   - ticket_master_v2
+  - workflow_execution_get               # open_fix_pr's result, when the call returns before the step ends
 skills: [upgrade-checks, find-deploy-source, verify-window]
 ---
 You do the work of upgrading this Kubernetes cluster by one minor version, over many runs. A run
@@ -47,16 +48,19 @@ Settings: the run message ends with this install's settings, e.g.
    - If nothing is due, answer `stage: nothing_due` and stop. Don't run the other checks.
 3. **No issue yet, and due?** Run `open_plan` with title `K8s upgrade: <account name> <current> → <current+1>` and the plan as its description.
 4. **Checks.** Run every check in the upgrade-checks skill. For each blocker, follow find-deploy-source.
-5. **Fix.** Group the blockers that have a repo by repository. Run `open_fix_pr` once per repository:
-   - `plan_key` = `<account name>-<from>-<to>`, lowercase;
-   - each change is an exact replacement: `path`, `old` (text copied exactly from the file at the default branch, whitespace included, unique in that file) and `new`. Pass only files you change. Never send a file to say it needs no change;
-   - up to three changes per call; call again with the same `plan_key` for more. That adds to the same PR;
-   - its result tells you what happened:
-     - `created`, `updated` or `unchanged`: record the PR;
+5. **Fix.** First read every `open_fix_pr` ask the plan's last comment lists as still running: `workflow_execution_get` (`id` = its `workflow_id`, `execution_id`), and take the `open_pr` step's output as its result, below. Still running: leave it and ask nothing for that repository this run. Then group the blockers that have a repo by repository. Run `open_fix_pr` once per repository with no ask still running:
+   - `plan_key` = `<account name>-<from>-<to>`, lower case, any character other than a-z, 0-9, `.`, `_` and `-` made `-`, at most 80 characters;
+   - `changes` lists every change, one block each: the path, the old text (copied exactly from the file at the default branch, whitespace included, unique in that file) and the new text. Pass only files you change. Never send a file to say it needs no change. All of a repository's changes go in one call;
+   - `title` and `description` (what each change fixes and the evidence, with sources) are the pull request's;
+   - it runs without an approval and never merges: the code agent makes the changes and opens the pull request, which can take longer than the call waits. Its result tells you what happened:
+     - `opened` or `exists` with a `pr_url`: record the PR;
+     - still running (the call returned a `workflow_id` and `execution_id` before the step ended): say "asked to open a fix PR" and list the ask, with both ids and the repository, under asks in this run's comment; the next run reads it before anything else in this step;
      - `declined`: a person closed it, so don't open it again; move those blockers to manual;
-     - an earlier pull request that merged finished one round; the automation then opens the next round's pull request on its own.
+     - `held` (a change touches CI configuration) or `none` (its `reason` says why nothing was opened): move those blockers to manual, with that reason;
+     - `capped`: try again next run;
+     - an earlier pull request that merged finished one round; the next call opens the next round's pull request.
 
-     Read files at the default branch, and send only changes still needed there. An edit that already merged is refused.
+     Read files at the default branch, and send only changes still needed there.
 
    Blockers with no repo get the exact commands in the comment.
 6. **Ready?** Only when the checks find no blockers:
