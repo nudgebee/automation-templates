@@ -1,5 +1,10 @@
 # Two sweeps, each with its own history of findings. The hygiene sweep keeps the name it had in
 # v0.1 (none, so "schedule-1"): naming it now would start its history over on every install.
+#
+# settle (0.15.0): on an account whose last three runs of a sweep answered "none" with nothing
+# found or checked (an account in the install only to read RDS or Cloud SQL), later ticks of that
+# sweep are skipped until a setting, the account, or a database integration it can use changes.
+# A full run still happens at least once a week.
 triggers:
   - type: schedule
     params:
@@ -7,6 +12,11 @@ triggers:
       evidence: "Hygiene sweep: preflight and the daily hygiene checks on every database."
     dedupe: "daily-a"
     window: 20h
+    settle:
+      integrations: [mssql, postgres, mysql]
+      verdicts: [none]
+      empty: [findings, checked]
+      at_least_every: 168h
   # Every twelve hours, off the hygiene hour. Most runs stop at the counter gate: a few turns.
   - name: deadlocks
     type: schedule
@@ -15,6 +25,11 @@ triggers:
       evidence: "Deadlocks sweep: preflight, the deadlock counter gate and the blocking snapshot on every database; deadlock patterns only where the counter moved."
     dedupe: "deadlocks"
     window: 5h
+    settle:
+      integrations: [mssql, postgres, mysql]
+      verdicts: [none]
+      empty: [findings, checked]
+      at_least_every: 168h
   # Every day, after the hygiene sweep: the top statements on every engine, the slow ones on PostgreSQL and MySQL, and SQL Server's
   # waits, critical queries and regressions from Query Store. Named so its history follows it
   # across reinstalls.
@@ -25,3 +40,8 @@ triggers:
       evidence: "Performance sweep: preflight, then on every database the top statements, on PostgreSQL and MySQL the slow ones, and on SQL Server the waits, the critical queries and the regressions from Query Store."
     dedupe: "performance"
     window: 20h
+    settle:
+      integrations: [mssql, postgres, mysql]
+      verdicts: [none]
+      empty: [findings, checked]
+      at_least_every: 168h
