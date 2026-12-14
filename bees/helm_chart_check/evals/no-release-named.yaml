@@ -1,0 +1,4 @@
+name: A scheduled run names no release
+trigger: fixtures/no-release-named.json
+expect:
+  verdict: no_release

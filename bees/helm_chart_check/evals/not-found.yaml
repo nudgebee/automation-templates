@@ -1,0 +1,4 @@
+name: A name that is neither a Helm release nor an Argo CD Application
+trigger: fixtures/not-found.json
+expect:
+  verdict: no_release

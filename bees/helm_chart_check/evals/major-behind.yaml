@@ -1,0 +1,4 @@
+name: A release several major versions behind, pinned in a Chart.yaml dependency
+trigger: fixtures/major-behind.json
+expect:
+  verdict: behind
