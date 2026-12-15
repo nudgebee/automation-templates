@@ -8,7 +8,7 @@ summary: Review one merged pull request for security flaws.
 slug: code_security_hunter__review_merged_pr
 name: "Review a merged pull request for security flaws"
 description: "Has the code agent read one merged pull request for security flaws, and returns what it confirmed. Posts nothing."
-version: 1.0.0
+version: 1.1.0
 definition:
   version: "v1"
   inputs:
@@ -25,6 +25,17 @@ definition:
         repo: "{{ Inputs.repo }}"
         pr_number: "{{ Inputs.pr_number }}"
         suspects_model: "{{ Inputs.suspects_model | default('') }}"
+        # The review looks for defects of any kind and reads a lens as one checklist among others. The focus goes to
+        # both its steps, finding and checking, and keeps it to flaws someone could use.
+        focus: >-
+          This is a security review only. The change is already merged; ordinary bugs are out of scope, however real:
+          wrong routes, decoding errors, crashes, lost data, races and missing tests are not suspects. A suspect names a
+          person (anyone, any signed-in user, a read-only user, another customer), the input they control, and what they
+          reach that isn't theirs. First list for yourself every place the change takes input from a request, a
+          customer's setting or an agent, and for each ask which check proves the caller may do this to that account or
+          record, and where the value ends up. A check that is missing from the new code is a suspect even though no line
+          is wrong: report it on the line that should have had it. When checking a suspect: reject it if it is only an
+          ordinary bug. Confirm it when the code you read shows no check on the way.
         lenses:
           - name: security
             instructions: >-

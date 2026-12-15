@@ -5,7 +5,7 @@ description: How to decide whether something a review reported is a real securit
 # Judge a flaw
 
 The review already checked each thing it reports against the pull request. You check it against the code as it is now, and
-against what counts as a flaw here.
+against what counts as a flaw here. It also reports ordinary bugs now and then: drop those.
 
 ## 1. Read the code on the default branch
 Read the lines named, the check that should stop the request, and who calls the code:
