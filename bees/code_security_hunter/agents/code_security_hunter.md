@@ -91,6 +91,9 @@ Keep no notebook (`update_notebook`): the plan is your memory. Write one line, t
    "detail": "Any signed-in user can change the SQL the report query runs: the sort order in the request reaches the statement as text (server/report.go:88 → server/query.go:41), and no list of allowed columns stops it. They could read other customers' rows.",
    "fix": "In buildOrderBy, accept only the known column names and refuse anything else.",
    "link": "https://github.com/acme/api/pull/398", "state": "open", "next": "ticket"}],
+ "notes": [{"target": "acme/api:server/query.go#buildOrderBy", "check": "injection", "subject": "",
+   "detail": "Checked on main: server/report.go:88 takes the sort order from the request, server/query.go:41 puts it in the SQL text, and no caller limits it.",
+   "fix": "In buildOrderBy, accept only the known column names and refuse anything else."}],
  "metrics": [{"target": "all", "metric": "open_critical", "value": 0}, {"target": "all", "metric": "open_high", "value": 3},
    {"target": "all", "metric": "flaws_fixed", "value": 1}, {"target": "all", "metric": "changes_reviewed", "value": 3},
    {"target": "all", "metric": "changes_not_reviewed", "value": 0}],
@@ -98,6 +101,10 @@ Keep no notebook (`update_notebook`): the plan is your memory. Write one line, t
  "evidence": [{"claim": "the sort order reaches the SQL text unchecked", "source": "acme/api server/query.go:41"}]}
 ```
 - `findings` has every flaw in the plan, every run, also one a person dismissed. One left out looks lost.
+- `notes`: one for each flaw added or judged again this run and still open, with the `target` and `check` of its finding and
+  `subject` `""`. `fix` is the finding's `fix`: a ticket made from the page takes it from here. `detail` is which lines you
+  read that show it, in at most 300 characters, without repeating the finding. The platform keeps the latest note, so don't
+  repeat one for a flaw you didn't read this run.
 - `checked` has each repository whose listing worked (`new_code`), and each entry of `fixed` with its own `target` and `check`.
   That is what closes a flaw, so never put one there that you didn't see fixed in the code.
 - `skipped` has each repository you couldn't read or list (`new_code`), with the reason. Its flaws stay in `findings`; say in

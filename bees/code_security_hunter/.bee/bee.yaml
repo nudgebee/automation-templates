@@ -1,7 +1,7 @@
 schema: bee/v1
 name: code_security_hunter               # canonical: snake_case, fixed forever
 display_name: Code Security Hunter
-version: 0.1.0
+version: 0.1.1
 description: Reads the pull requests merged into your repositories the way a security reviewer would, riskiest first, and lists the flaws that hold up - who could do what, where in the code, and how to fix it - ready to become a ticket. It checks each open flaw again and closes it once the code is fixed. It only reads, and posts nothing on GitHub.
 author: { name: Nudgebee }
 
@@ -78,6 +78,18 @@ output:                                  # summary, evidence and runs are built 
         metric: { type: string, enum: [open_critical, open_high, flaws_fixed, changes_reviewed, changes_not_reviewed] }
         value: { type: number }
       required: [target, metric, value]
+  # Create ticket takes its "What to do" from the note, not from the finding.
+  notes:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [access_control, tenant_isolation, injection, request_forgery, secrets, crypto, unsafe_input] }
+        subject: { type: string, enum: [""] }  # findings are kept by target and check
+        detail: { type: string }
+        fix: { type: string }
+      required: [target, check, subject, detail, fix]
   # Where the next run starts in each repository, the changes still waiting, and the open flaws.
   plan:
     type: object
@@ -90,6 +102,7 @@ findings:
   findings_field: findings
   units: [flaws, changes]
   metrics_field: metrics
+  notes_field: notes
   metrics:
     open_critical: { kind: gauge, unit: flaws }
     open_high: { kind: gauge, unit: flaws }
