@@ -28,3 +28,8 @@ bees:
     version: 0.1.2
     checksum: d995499a565e0252e56b9da58b15834ed1034ee65b8d9b0f51544a61af8958a3
     tags: [logs, reliability, tickets]
+  - name: dependency_pr
+    source: ./bees/dependency_pr
+    version: 0.5.0
+    checksum: 9e1823771f455d0f6479cd03aca8fce70cef9f2579d6cbd47a2876e15305fab2
+    tags: [github, dependencies, code-review]
