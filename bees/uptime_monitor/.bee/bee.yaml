@@ -8,7 +8,6 @@ author: { name: Nudgebee }
 install:
   account_types: [k8s, aws, gcp, azure]
   scope: [account, environment]
-  max_accounts: 1
 
 settings:
   urls:
