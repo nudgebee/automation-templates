@@ -7,7 +7,7 @@ author: { name: Nudgebee }
 
 install:
   account_types: [k8s, aws, gcp, azure]
-  scope: [account]
+  scope: [account, environment]
   max_accounts: 1
 
 settings:
@@ -44,7 +44,7 @@ settings:
   trigger_investigation:
     type: boolean
     title: Trigger AI investigation on outage
-    description: When enabled, opens a Nudgebee Event with AI Investigation on UP to DOWN transitions and resolves it automatically when the URL recovers.
+    description: When enabled on an account install, opens a Nudgebee Event with AI Investigation on UP to DOWN transitions and resolves it automatically when the URL recovers (not available on environment-only installs).
     default: false
   investigation_priority:
     type: string

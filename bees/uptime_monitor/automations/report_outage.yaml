@@ -5,6 +5,7 @@ slug: uptime_monitor__report_outage
 name: "Report URL outage event"
 description: "Stores a FIRING Nudgebee Event (with AI investigation when enabled) when a monitored URL goes down, and sends RESOLVED when it recovers."
 version: 1.0.0
+account_only: true
 mode:
   prod: auto
   non_prod: auto

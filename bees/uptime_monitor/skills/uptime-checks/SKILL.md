@@ -72,7 +72,7 @@ For every probed endpoint, emit one `status` finding (`severity: "info"`) so the
 Note: Because `status` stays at `severity: "info"`, the platform's change digest does NOT alert on routine latency jitter or steady state — it alerts on `availability`, `latency`, and `ssl_expiry` transitions (`NEW`, `WORSE`, `CLEARED`).
 
 ## 5. Investigation Lifecycle (`report_outage`)
-Use `transition` and `incident` returned by `check_urls` (`opened`, `ongoing`, `resolved`, `up`). Trigger Nudgebee Events only when `trigger_investigation` is `true` (and on scheduled runs, or manual runs that explicitly ask to trigger/test investigation):
+Use `transition` and `incident` returned by `check_urls` (`opened`, `ongoing`, `resolved`, `up`). Trigger Nudgebee Events only when `trigger_investigation` is `true` (and on scheduled runs, or manual runs that explicitly ask to trigger/test investigation). On environment-scoped installs where `report_outage` is omitted (`account_only: true`), skip calling `report_outage` and continue emitting `incidents_opened`, findings, metrics, and Slack change digests as normal:
 
 1. **`transition == "opened"`** (`UP → DOWN`):
    - Emit `incidents_opened` metric = `1` for `target`.

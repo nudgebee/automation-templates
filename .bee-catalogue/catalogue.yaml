@@ -31,5 +31,5 @@ bees:
   - name: uptime_monitor
     source: ./bees/uptime_monitor
     version: 0.0.1
-    checksum: c0996205f41b0ba94c1ff1ed914e0d00ed2d62419e9f8d9bcd6978a1c02a3d41
+    checksum: c4250934f74ac6c2410958a12bc795c7c9e63acb888f35769077eb6163d4940b
     tags: [monitoring, uptime, availability]
