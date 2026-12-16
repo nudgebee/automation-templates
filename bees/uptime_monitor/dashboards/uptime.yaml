@@ -6,7 +6,7 @@ definition:
     - { name: endpoint, label: Endpoint, type: nudgebee, table: bee_findings_v2, column: target, multi: true }
   panels:
     - id: 1
-      title: Overall 30d uptime (%)
+      title: 30d uptime
       description: Rolling 30-day availability percentage across all monitored endpoints from the latest check.
       type: stat
       datasource: nudgebee
@@ -24,7 +24,7 @@ definition:
             order_by: [{ column: day, order: desc }]
             limit: 500
     - id: 2
-      title: Endpoints down now
+      title: Down now
       description: Number of monitored endpoints currently failing health checks as of the latest sweep.
       type: stat
       datasource: nudgebee
@@ -41,7 +41,7 @@ definition:
             order_by: [{ column: day, order: desc }]
             limit: 500
     - id: 3
-      title: Avg response time (ms)
+      title: Avg latency
       description: Average HTTP response latency across selected endpoints on the latest day.
       type: stat
       datasource: nudgebee
@@ -57,7 +57,7 @@ definition:
             order_by: [{ column: day, order: desc }]
             limit: 500
     - id: 4
-      title: Outage incidents
+      title: Incidents
       description: Distinct UP to DOWN outage transitions opened in the selected time range.
       type: stat
       datasource: nudgebee
@@ -86,6 +86,7 @@ definition:
           - { name: detail, title: Summary, format: markdown }
           - { name: link, title: Event }
           - { name: last_checked_at, title: Last checked }
+          - { name: day, title: Day, format: date }
       targets:
         - ref_id: A
           time_column: day

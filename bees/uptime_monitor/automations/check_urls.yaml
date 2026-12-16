@@ -32,7 +32,7 @@ definition:
           "retries": {{ Inputs.retries | default(2) | to_json }}}
         expression: |
           (function () {
-            var rawList = String(data.urls || "").split(",");
+            var rawList = String(data.urls || "").split(/[\r\n,]+/);
             var tSec = Math.max(1, Math.min(30, Math.round(Number(data.timeout_seconds) || 10)));
             var retries = Math.max(1, Math.min(3, Math.round(Number(data.retries) || 2)));
             var timeoutStr = tSec + "s";
@@ -59,7 +59,7 @@ definition:
 
               var parts = rest.split("|");
               var rawUrl = (parts[0] || "").trim();
-              var expectedStatus = (parts[1] || "200-299").trim() || "200-299";
+              var expectedStatus = (parts[1] || "200-299").trim().replace(/[+;]/g, ",") || "200-299";
               var keyword = parts.slice(2).join("|").trim();
 
               if (!STATUS_RE.test(expectedStatus)) {
