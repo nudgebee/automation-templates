@@ -198,10 +198,14 @@ run would ask again. With about 35 turns used, ask nothing this run.
 check's findings on the database as in review while the pull request waits for a person. A
 `slow_sql` ask passes neither: the page would show every slow statement of the database as in
 review for one statement's pull request. Its outcome lives in its note's `code` only. `plan_key`
-is `<target>-<kind>-<asked_at as YYYYMMDDHHMM, UTC>` in lower case, with any character other than
-a-z, 0-9, `.`, `_` and `-` made `-`, and the
-target cut so the key is at most 80 characters; a retry of an ask keeps its key, so it never repeats
-another ask's. The step keeps one pull request per key.
+names the problem, never the time: `<target>-<kind>` for `deadlock` and `lock_wait`, and
+`<target>-<kind>-<subject>` for `regression` and `slow_sql`, with the subject (the query hash or
+queryid) cut to its first 16 characters. All in lower case, with any character other than
+a-z, 0-9, `.`, `_` and `-` made `-`, and the target cut so the key is at most 80 characters. The
+step keeps one pull request per key: while one is open, a new ask with the same key returns it as
+`exists` instead of opening another, so a database has at most one open deadlock fix and one open
+lock-wait fix at a time; once it is merged, the next ask opens the next round. A retry of an ask
+keeps its key. An ask in the plan made before 0.14.5 keeps the key it was made with.
 `evidence` is markdown, one section per subject (at most 10, most occurrences
 first) with the subject; the statements with every literal value replaced by `?`, as in a subject;
 the tables and indexes; the lock each process held and waited for and the victim (a deadlock), or
@@ -351,7 +355,7 @@ answer without one of them is refused and the run fails with nothing kept:
    "detail": "Process A: INSERT INTO order_items ... waits for ShareLock on transaction ...; Process B: UPDATE orders ...",
    "code": "fix PR https://github.com/acme/orders-api/pull/41 (asked for 1 subjects); acme/orders-api internal/orders/store.go:212", "fix": "Update orders before inserting its items, in one order everywhere.",
    "links": ["https://github.com/acme/orders-api/pull/41"]}],
- "plan": {"asks": [{"target": "orders-db", "repo": "acme/orders-api", "kind": "deadlock", "plan_key": "orders-db-deadlock-202611200631",
+ "plan": {"asks": [{"target": "orders-db", "repo": "acme/orders-api", "kind": "deadlock", "plan_key": "orders-db-deadlock",
    "subjects": ["insert order_items / update orders"], "workflow_id": "<workflow_id>", "execution_id": "<execution_id>",
    "asked_at": "2026-11-20T06:31:12Z", "tries": 1, "state": "answered", "pr": "https://github.com/acme/orders-api/pull/41",
    "code": "acme/orders-api internal/orders/store.go:212"}], "regressions": {}},

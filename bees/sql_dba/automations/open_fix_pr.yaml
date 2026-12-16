@@ -10,7 +10,7 @@ summary: Ask the code agent to find the code behind repeating deadlocks, a regre
 slug: sql_dba__open_fix_pr
 name: "Open a database fix pull request"
 description: "Gives the code agent one database's repeating deadlock patterns, regressed queries, lock waits or slow statement and what the SQL DBA task agent read about them, lets it find the code that runs them in one repository and choose the smallest safe fix, and opens one pull request, or answers why nothing should change."
-version: 1.3.1
+version: 1.3.2
 definition:
   version: "v1"
   inputs:
@@ -19,7 +19,7 @@ definition:
     - { id: engine, type: string, required: true, description: "mssql, postgres or mysql" }
     - { id: kind, type: string, required: true, description: "deadlock (repeating deadlock patterns), regression (a query that got slower), lock_wait (queries that spend most of their time waiting on locks) or slow_sql (a statement that is slow and still runs every day)" }
     - { id: evidence, type: string, required: true, description: "Markdown, one section per pattern or query: its subject, the statements as the database logged them, the tables and indexes, the lock each process held and waited for and the victim (deadlocks), or the plans, timings, any dropped index, when it got slow and what changed around then (regressions), or the statement with its pattern, lock wait, executions, average, CPU and waiting share (lock waits), or the statement with its calls, mean, share and cause, the date its counters start, and its tables and indexes (slow statements), and the fix the task agent proposes" }
-    - { id: plan_key, type: string, required: true, description: "Stable key of this ask: <target>-<kind>-<asked_at as YYYYMMDDHHMM, UTC>, lower case; a retry keeps its key; the step keeps one pull request per key" }
+    - { id: plan_key, type: string, required: true, description: "Stable key of the problem, never the time: <target>-<kind> for deadlock and lock_wait, <target>-<kind>-<first 16 characters of the subject> for regression and slow_sql, lower case; the step keeps one pull request per key" }
     - { id: base_branch, type: string, required: false, description: "Branch to open the pull request against; the repository's default branch when empty" }
   triggers:
     - type: manual

@@ -10,6 +10,14 @@ read-only login.
 
 ## v0.6 (this version)
 What changed since v0.5:
+- **One open fix pull request per problem** (0.14.5): an ask's key names the problem, not the time it
+  was asked: `<database>-deadlock`, `<database>-lock_wait`, and `<database>-<kind>-<query hash>` for a
+  regressed or slow statement. While that pull request is open, a new ask for the same database and
+  kind returns it instead of opening a second one (two pull requests for the same lock order were
+  opened four days apart before). Once it is merged, the next ask opens the next round. A pull
+  request a person closes without merging is not opened again for that key. Asks made before 0.14.5
+  keep their old keys, so an open pull request from before the update is not found by the new key:
+  merge or close it.
 - **Fix pull requests by the code agent.** For a deadlock pattern that repeats, or a query that
   regressed, the task agent no longer reads the repositories itself. It asks the code agent, through its
   automation "Open a database fix pull request" (`open_fix_pr`), to find the code that sends the
