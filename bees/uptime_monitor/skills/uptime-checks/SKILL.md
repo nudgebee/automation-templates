@@ -12,17 +12,17 @@ Follow these rules after running `check_urls` on a sweep or manual run.
 For each endpoint in `check_urls.results`:
 - **DOWN**: `ok` is `false`.
   - Severity: `critical` on check `availability`.
-  - Title: `DOWN · <failure_stage summary>` (e.g. `DOWN · HTTP 503`, `DOWN · TCP connection refused`, `DOWN · DNS lookup failed`, `DOWN · request timeout`, `DOWN · keyword missing`).
-  - Detail: markdown summary naming the URL, `status_code` (or transport error), `latency_ms`, `attempts`, `dns_ok`, `tcp_reachable`, and `error`.
+  - Title: `DOWN · <failure_stage summary>` (e.g. `DOWN · HTTP 503`, `DOWN · TCP connection refused`, `DOWN · DNS lookup failed`, `DOWN · DNS record mismatch`, `DOWN · request timeout`, `DOWN · keyword missing`).
+  - Detail: markdown summary naming the target URL/endpoint, `probe_type`, `status_code` (for HTTP) or `dns_record_type` / `dns_answer` (for DNS) or `port` (for TCP), `latency_ms` (for HTTP), `attempts`, `dns_ok`, `tcp_reachable`, and `error`.
   - Set `next: "ticket"` and a concise one-line `fix` on `availability` findings (e.g. `"Verify upstream service health, ingress/load balancer, and DNS/TCP reachability"`).
 - **DEGRADED**: `ok` is `true`, and either:
-  - `latency_warning_ms > 0` and `latency_ms > latency_warning_ms` (`latency` finding, severity `warning`, with a concise `fix` such as `"Investigate slow upstream response or backend bottlenecks"`), OR
+  - For HTTP/HTTPS probes (`probe_type == "http"`): compute `effective_latency_warning_ms = result.latency_warning_ms !== null ? result.latency_warning_ms : settings.latency_warning_ms`. If `effective_latency_warning_ms > 0` and `latency_ms > effective_latency_warning_ms`, emit a `latency` finding (`severity: "warning"`, with a concise `fix` such as `"Investigate slow upstream response or backend bottlenecks"`), OR
   - HTTPS certificate check failed (`ssl_valid === false` or `ssl_error != ""`) or `ssl_days_remaining !== null` and `ssl_days_remaining <= ssl_expiry_warning_days` (`ssl_expiry` finding: severity `critical` if expired / `!ssl_valid` / `ssl_days_remaining <= 3`, else `warning`; set `next: "ticket"` and `fix: "Renew and deploy a valid TLS certificate before expiry"` on `ssl_expiry` findings).
 - **UP**: `ok` is `true` and neither latency nor SSL thresholds are breached.
 
 Every endpoint that was probed gets all applicable checks listed in `checked`:
 - `availability`, `status` (always)
-- `latency` (whenever `ok` is `true` and `latency_warning_ms > 0`)
+- `latency` (whenever `probe_type == "http"`, `ok` is `true`, and `effective_latency_warning_ms > 0`)
 - `ssl_expiry` (whenever `ssl_valid !== null`, i.e., `https://` URLs; if an HTTPS endpoint was unreachable and `ssl_valid === null`, record `{"target": <target>, "check": "ssl_expiry", "reason": "TLS check could not complete while endpoint is unreachable"}` in `skipped` instead of `checked`)
 
 Listing a check in `checked` with no finding clears any previous finding for `(target, check)` on the dashboard and triggers a `CLEARED` notification in `report_channel` when an endpoint recovers.
@@ -63,10 +63,13 @@ For every probed endpoint, emit one `status` finding (`severity: "info"`) so the
 - `target`: endpoint `target`
 - `check`: `"status"`
 - `severity`: `"info"`
-- `title`: `"<UP|DEGRADED|DOWN> · HTTP <status_code> · <latency_ms> ms · 30d <uptime_30d_pct>%"` (use `HTTP err` if `status_code == 0`)
+- `title`:
+  - For HTTP/HTTPS (`probe_type == "http"`): `"<UP|DEGRADED|DOWN> · HTTP <status_code> · <latency_ms> ms · 30d <uptime_30d_pct>%"` (use `HTTP err` if `status_code == 0`)
+  - For TCP (`probe_type == "tcp"`): `"<UP|DOWN> · TCP :<port> · 30d <uptime_30d_pct>%"`
+  - For DNS (`probe_type == "dns"`): `"<UP|DOWN> · DNS <dns_record_type> · 30d <uptime_30d_pct>%"`
 - `value`: `uptime_30d_pct`
 - `unit`: `"percent"`
-- `detail`: concise markdown line(s) showing URL, today/7d/30d uptime %, response time, and SSL expiry days (if HTTPS).
+- `detail`: concise markdown line(s) showing endpoint URL, today/7d/30d uptime %, response time & SSL expiry days (for HTTP/HTTPS), port reachability (for TCP), or resolved records (for DNS).
 - `link`: if an incident event is open with `event_id`, include `/investigate?id=<event_id>` (or omit if none).
 
 Note: Because `status` stays at `severity: "info"`, the platform's change digest does NOT alert on routine latency jitter or steady state — it alerts on `availability`, `latency`, and `ssl_expiry` transitions (`NEW`, `WORSE`, `CLEARED`).
@@ -117,7 +120,7 @@ Use `transition` and `incident` returned by `check_urls` (`opened`, `ongoing`, `
 For every probed endpoint (`target`):
 - `check_up_pct`: `100` if `ok` else `0`
 - `uptime_30d_pct`: `uptime_30d_pct` from `check_urls`
-- `response_time_ms`: `latency_ms` ONLY when `status_code > 0` (omit when `status_code == 0` so transport failures do not distort latency charts)
+- `response_time_ms`: `latency_ms` ONLY for HTTP/HTTPS probes (`probe_type == "http"`) when `status_code > 0` (omit for TCP/DNS probes and transport failures so latency charts stay accurate)
 - `checks_total`: `1`
 - `checks_up`: `1` if `ok` else `0`
 - `checks_down`: `0` if `ok` else `1`

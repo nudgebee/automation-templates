@@ -1,21 +1,22 @@
-# Probes every configured URL concurrently using read-only network tasks:
-# network.http_check (GET with status & keyword check), up to 2 confirmation retries on failure
-# (3 total attempts), network.ssl for HTTPS certificate expiry, and network.dns + network.tcp
-# when an endpoint fails so the diagnosis shows exactly which layer broke. Also computes
-# deterministic rolling uptime percentages and incident transitions from plan_json.
-summary: Probe all configured URLs for HTTP health, latency, SSL certificate expiry, rolling uptime, and failure diagnostics.
+# Probes every configured endpoint concurrently using read-only network tasks:
+# network.http_check (HTTP/HTTPS GET or HEAD with status, keyword, redirect & TLS options),
+# network.tcp (TCP port reachability), network.dns (DNS record lookup + optional answer match),
+# up to 2 confirmation retries on failure (3 total attempts), network.ssl for HTTPS certificate
+# expiry, and DNS/TCP failure diagnostics. Also computes deterministic rolling uptime percentages
+# and incident transitions from plan_json.
+summary: Probe all configured HTTP/HTTPS URLs, TCP ports, and DNS records for health, latency, SSL certificate expiry, rolling uptime, and failure diagnostics.
 slug: uptime_monitor__check_urls
-name: "Check configured URLs"
-description: "Parses the configured URL list and runs concurrent HTTP GET health probes (with up to 3 total attempts), HTTPS certificate expiry checks, DNS/TCP diagnostics for unreachable endpoints, and deterministic rolling uptime updates."
-version: 1.0.0
+name: "Check configured endpoints"
+description: "Parses the configured multiline/comma-separated endpoint list (supporting # comments, HTTP/HTTPS with per-URL options, tcp://host:port, and dns://domain) and runs concurrent health probes with up to 3 total attempts, HTTPS certificate expiry checks, DNS/TCP failure diagnostics, and deterministic rolling uptime updates."
+version: 1.1.0
 mode:
   prod: auto
   non_prod: auto
 definition:
   version: "v1"
   inputs:
-    - { id: urls, type: string, required: true, description: "Comma-separated URLs or name=url|expected_status|keyword entries" }
-    - { id: timeout_seconds, type: number, required: false, default: 10, description: "HTTP timeout per attempt in seconds (1-30)" }
+    - { id: urls, type: string, required: true, description: "Newline- or comma-separated endpoints (http://, https://, tcp://host:port, dns://domain), # comments, and optional |expected_status|keyword or |key=value flags" }
+    - { id: timeout_seconds, type: number, required: false, default: 10, description: "Default probe timeout per attempt in seconds (1-30)" }
     - { id: retries, type: number, required: false, default: 2, description: "Probe attempts per sweep before confirming DOWN (1-3)" }
     - { id: plan_json, type: string, required: false, default: "{}", description: "Previous plan JSON from <bee_memory> for deterministic rolling uptime and incident transition tracking" }
     - { id: is_scheduled, type: boolean, required: false, default: true, description: "When true, updates daily uptime counters and incident transitions in the returned plan" }
@@ -32,13 +33,46 @@ definition:
           "retries": {{ Inputs.retries | default(2) | to_json }}}
         expression: |
           (function () {
-            var rawList = String(data.urls || "").split(/[\r\n,]+/);
-            var tSec = Math.max(1, Math.min(30, Math.round(Number(data.timeout_seconds) || 10)));
+            var lines = String(data.urls || "").split(/\r?\n/);
+            var rawList = [];
+            for (var li = 0; li < lines.length; li++) {
+              var line = lines[li].trim();
+              if (!line || line.charAt(0) === "#") continue;
+              // Strip inline comments only when '#' is preceded by whitespace (preserves URL #fragments)
+              var hashMatch = /\s#/.exec(line);
+              if (hashMatch) line = line.slice(0, hashMatch.index).trim();
+              if (!line) continue;
+              var commaParts = line.split(",");
+              for (var ci = 0; ci < commaParts.length; ci++) {
+                var piece = commaParts[ci].trim();
+                if (piece) rawList.push(piece);
+              }
+            }
+
+            var defaultTimeoutSec = Math.max(1, Math.min(30, Math.round(Number(data.timeout_seconds) || 10)));
             var retries = Math.max(1, Math.min(3, Math.round(Number(data.retries) || 2)));
-            var timeoutStr = tSec + "s";
             var targets = [], invalid = [], seenTargets = {};
-            var MAX_TARGETS = 20;
+            var MAX_TARGETS = 30;
             var STATUS_RE = /^\d{3}(-\d{3})?(,\s*\d{3}(-\d{3})?)*$/;
+            var DNS_TYPES = { A: true, AAAA: true, CNAME: true, MX: true, TXT: true, NS: true };
+            var KNOWN_OPTS = {
+              method: true,
+              timeout: true,
+              insecure: true,
+              follow_redirects: true,
+              latency_ms: true,
+              status: true,
+              keyword: true,
+              record: true,
+              expect: true
+            };
+
+            function parseBoolOpt(val) {
+              var low = String(val || "").trim().toLowerCase();
+              if (low === "true") return true;
+              if (low === "false") return false;
+              return null;
+            }
 
             for (var i = 0; i < rawList.length; i++) {
               var entry = rawList[i].trim();
@@ -46,7 +80,7 @@ definition:
 
               var schemeIdx = entry.indexOf("://");
               if (schemeIdx < 0) {
-                invalid.push({ raw: entry, reason: "missing http:// or https:// scheme" });
+                invalid.push({ raw: entry, reason: "missing http://, https://, tcp://, or dns:// scheme" });
                 continue;
               }
 
@@ -59,50 +93,212 @@ definition:
 
               var parts = rest.split("|");
               var rawUrl = (parts[0] || "").trim();
-              var expectedStatus = (parts[1] || "200-299").trim().replace(/[+;]/g, ",") || "200-299";
-              var keyword = parts.slice(2).join("|").trim();
-
-              if (!STATUS_RE.test(expectedStatus)) {
-                invalid.push({ raw: entry, reason: "invalid expected_status format: " + expectedStatus });
+              var schemeMatch = /^([a-z][a-z0-9+.-]*):\/\//i.exec(rawUrl);
+              if (!schemeMatch) {
+                invalid.push({ raw: entry, reason: "invalid target URL" });
+                continue;
+              }
+              var scheme = schemeMatch[1].toLowerCase();
+              var probeType = "";
+              if (scheme === "http" || scheme === "https") probeType = "http";
+              else if (scheme === "tcp") probeType = "tcp";
+              else if (scheme === "dns") probeType = "dns";
+              else {
+                invalid.push({ raw: entry, reason: "unsupported scheme: " + scheme + " (expected http, https, tcp, or dns)" });
                 continue;
               }
 
-              var m = /^(https?):\/\/([^\/?#]+)(.*)$/i.exec(rawUrl);
-              if (!m) {
-                invalid.push({ raw: entry, reason: "invalid HTTP/HTTPS URL" });
+              var expectedStatus = "200-299";
+              var keyword = "";
+              var method = probeType === "http" ? "GET" : "";
+              var followRedirects = true;
+              var insecureSkipVerify = false;
+              var timeoutSec = defaultTimeoutSec;
+              var latencyWarningMs = null;
+              var dnsRecordType = "A";
+              var dnsExpect = "";
+              var positional = [];
+              var optErr = "";
+
+              for (var pi = 1; pi < parts.length; pi++) {
+                var seg = parts[pi].trim();
+                var kv = /^([a-z_]+)=(.*)$/i.exec(seg);
+                if (kv && KNOWN_OPTS[kv[1].toLowerCase()]) {
+                  var key = kv[1].toLowerCase();
+                  var val = kv[2].trim();
+                  if (key === "method") {
+                    if (probeType !== "http") { optErr = "method option is only valid for http/https targets"; break; }
+                    var mUp = val.toUpperCase();
+                    if (mUp !== "GET" && mUp !== "HEAD") { optErr = "invalid method: " + val + " (expected GET or HEAD)"; break; }
+                    method = mUp;
+                  } else if (key === "timeout") {
+                    var tRaw = val.replace(/s$/i, "");
+                    if (!/^\d+$/.test(tRaw)) { optErr = "invalid timeout: " + val + " (expected 1-30 seconds)"; break; }
+                    var tNum = Number(tRaw);
+                    if (tNum < 1 || tNum > 30) { optErr = "timeout must be between 1 and 30 seconds"; break; }
+                    timeoutSec = tNum;
+                  } else if (key === "insecure") {
+                    if (probeType !== "http") { optErr = "insecure option is only valid for http/https targets"; break; }
+                    var bIns = parseBoolOpt(val);
+                    if (bIns === null) { optErr = "invalid insecure value: " + val + " (expected true or false)"; break; }
+                    insecureSkipVerify = bIns;
+                  } else if (key === "follow_redirects") {
+                    if (probeType !== "http") { optErr = "follow_redirects option is only valid for http/https targets"; break; }
+                    var bRed = parseBoolOpt(val);
+                    if (bRed === null) { optErr = "invalid follow_redirects value: " + val + " (expected true or false)"; break; }
+                    followRedirects = bRed;
+                  } else if (key === "latency_ms") {
+                    if (probeType !== "http") { optErr = "latency_ms option is only valid for http/https targets"; break; }
+                    if (!/^\d+$/.test(val)) { optErr = "invalid latency_ms: " + val + " (expected non-negative integer)"; break; }
+                    latencyWarningMs = Number(val);
+                  } else if (key === "status") {
+                    if (probeType !== "http") { optErr = "status option is only valid for http/https targets"; break; }
+                    var stSpec = val.replace(/[+;]/g, ",");
+                    if (!STATUS_RE.test(stSpec)) { optErr = "invalid status format: " + val; break; }
+                    expectedStatus = stSpec;
+                  } else if (key === "keyword") {
+                    if (probeType !== "http") { optErr = "keyword option is only valid for http/https targets"; break; }
+                    keyword = val;
+                  } else if (key === "record") {
+                    if (probeType !== "dns") { optErr = "record option is only valid for dns:// targets"; break; }
+                    var recUp = val.toUpperCase();
+                    if (!DNS_TYPES[recUp]) { optErr = "invalid DNS record type: " + val; break; }
+                    dnsRecordType = recUp;
+                  } else if (key === "expect") {
+                    if (probeType === "dns") dnsExpect = val;
+                    else if (probeType === "http") keyword = val;
+                    else { optErr = "expect option is not supported for tcp:// targets"; break; }
+                  }
+                } else {
+                  positional.push(seg);
+                }
+              }
+
+              if (optErr) {
+                invalid.push({ raw: entry, reason: optErr });
                 continue;
               }
+
+              if (positional.length > 0) {
+                if (probeType === "http") {
+                  if (positional[0]) {
+                    var posSt = positional[0].replace(/[+;]/g, ",");
+                    if (!STATUS_RE.test(posSt)) {
+                      invalid.push({ raw: entry, reason: "invalid expected_status format: " + positional[0] });
+                      continue;
+                    }
+                    expectedStatus = posSt;
+                  }
+                  if (positional.length > 1) {
+                    var posKw = positional.slice(1).join("|").trim();
+                    if (posKw) keyword = posKw;
+                  }
+                } else if (probeType === "dns") {
+                  if (positional[0]) {
+                    var posRec = positional[0].toUpperCase();
+                    if (!DNS_TYPES[posRec]) {
+                      invalid.push({ raw: entry, reason: "invalid DNS record type: " + positional[0] });
+                      continue;
+                    }
+                    dnsRecordType = posRec;
+                  }
+                  if (positional.length > 1) {
+                    var posExp = positional.slice(1).join("|").trim();
+                    if (posExp) dnsExpect = posExp;
+                  }
+                } else if (probeType === "tcp") {
+                  var nonEmptyPos = false;
+                  for (var ti = 0; ti < positional.length; ti++) {
+                    if (positional[ti]) nonEmptyPos = true;
+                  }
+                  if (nonEmptyPos) {
+                    invalid.push({ raw: entry, reason: "tcp:// targets use key=value options such as timeout=5" });
+                    continue;
+                  }
+                }
+              }
+
+              if (probeType === "http" && method === "HEAD" && keyword !== "") {
+                invalid.push({ raw: entry, reason: "keyword check cannot be used with HEAD method" });
+                continue;
+              }
+
               if (targets.length >= MAX_TARGETS) {
-                invalid.push({ raw: entry, reason: "exceeded max 20 URLs per install" });
+                invalid.push({ raw: entry, reason: "exceeded max " + MAX_TARGETS + " targets per install" });
                 continue;
               }
 
-              var scheme = m[1].toLowerCase();
-              var authority = m[2];
-              var suffix = m[3] || "";
-              var atIdx = authority.lastIndexOf("@");
-              if (atIdx >= 0) authority = authority.slice(atIdx + 1);
-
-              var host = authority, port = scheme === "https" ? "443" : "80";
-              if (authority.charAt(0) === "[") {
-                var closeBracket = authority.indexOf("]");
-                if (closeBracket < 0) {
-                  invalid.push({ raw: entry, reason: "malformed IPv6 host" });
+              var host = "", port = "", baseTarget = "";
+              if (probeType === "http") {
+                var hm = /^(https?):\/\/([^\/?#]+)(.*)$/i.exec(rawUrl);
+                if (!hm) {
+                  invalid.push({ raw: entry, reason: "invalid HTTP/HTTPS URL" });
                   continue;
                 }
-                host = authority.slice(1, closeBracket);
-                var afterBracket = authority.slice(closeBracket + 1);
-                if (afterBracket.charAt(0) === ":") port = afterBracket.slice(1) || port;
-              } else {
-                var colonIdx = authority.lastIndexOf(":");
-                if (colonIdx > 0) {
-                  host = authority.slice(0, colonIdx);
-                  port = authority.slice(colonIdx + 1) || port;
+                var authority = hm[2];
+                var suffix = hm[3] || "";
+                var atIdx = authority.lastIndexOf("@");
+                if (atIdx >= 0) authority = authority.slice(atIdx + 1);
+                host = authority;
+                port = scheme === "https" ? "443" : "80";
+                if (authority.charAt(0) === "[") {
+                  var closeBracket = authority.indexOf("]");
+                  if (closeBracket < 0) {
+                    invalid.push({ raw: entry, reason: "malformed IPv6 host" });
+                    continue;
+                  }
+                  host = authority.slice(1, closeBracket);
+                  var afterBracket = authority.slice(closeBracket + 1);
+                  if (afterBracket.charAt(0) === ":") port = afterBracket.slice(1) || port;
+                } else {
+                  var colonIdx = authority.lastIndexOf(":");
+                  if (colonIdx > 0) {
+                    host = authority.slice(0, colonIdx);
+                    port = authority.slice(colonIdx + 1) || port;
+                  }
                 }
+                var pathOnly = suffix.split("?")[0].split("#")[0].replace(/\/+$/, "");
+                baseTarget = name || (pathOnly && pathOnly !== "/" ? host + pathOnly : host);
+              } else if (probeType === "tcp") {
+                var tm = /^tcp:\/\/([^\/?#]+)$/i.exec(rawUrl);
+                if (!tm) {
+                  invalid.push({ raw: entry, reason: "invalid tcp:// target (expected tcp://host:port)" });
+                  continue;
+                }
+                var tcpAuth = tm[1];
+                if (tcpAuth.charAt(0) === "[") {
+                  var cb = tcpAuth.indexOf("]");
+                  if (cb < 0 || tcpAuth.charAt(cb + 1) !== ":") {
+                    invalid.push({ raw: entry, reason: "tcp:// IPv6 target requires [host]:port" });
+                    continue;
+                  }
+                  host = tcpAuth.slice(1, cb);
+                  port = tcpAuth.slice(cb + 2);
+                } else {
+                  var cIdx = tcpAuth.lastIndexOf(":");
+                  if (cIdx <= 0) {
+                    invalid.push({ raw: entry, reason: "tcp:// target requires host:port (1-65535)" });
+                    continue;
+                  }
+                  host = tcpAuth.slice(0, cIdx);
+                  port = tcpAuth.slice(cIdx + 1);
+                }
+                if (!host || !/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+                  invalid.push({ raw: entry, reason: "tcp:// target requires valid host and port (1-65535)" });
+                  continue;
+                }
+                baseTarget = name || (host + ":" + port);
+              } else if (probeType === "dns") {
+                var dm = /^dns:\/\/([^\/?#:]+)$/i.exec(rawUrl);
+                if (!dm) {
+                  invalid.push({ raw: entry, reason: "invalid dns:// target (expected dns://domain)" });
+                  continue;
+                }
+                host = dm[1];
+                port = "";
+                baseTarget = name || (dnsRecordType !== "A" ? host + ":" + dnsRecordType : host);
               }
 
-              var pathOnly = suffix.split("?")[0].split("#")[0].replace(/\/+$/, "");
-              var baseTarget = name || (pathOnly && pathOnly !== "/" ? host + pathOnly : host);
               baseTarget = baseTarget.slice(0, 80);
               var targetName = baseTarget;
               if (seenTargets[targetName]) {
@@ -115,13 +311,20 @@ definition:
               targets.push({
                 target: targetName,
                 url: rawUrl,
+                probe_type: probeType,
                 scheme: scheme,
                 host: host,
                 port: port,
-                expected_status: expectedStatus,
+                method: method,
+                expected_status: probeType === "http" ? expectedStatus : "",
                 keyword: keyword,
-                timeout_str: timeoutStr,
-                retries: retries
+                follow_redirects: followRedirects,
+                insecure_skip_verify: insecureSkipVerify,
+                timeout_str: timeoutSec + "s",
+                retries: retries,
+                latency_warning_ms: latencyWarningMs,
+                dns_record_type: dnsRecordType,
+                dns_expect: dnsExpect
               });
             }
 
@@ -143,65 +346,370 @@ definition:
         item: "target"
         concurrency: 10
         tasks:
-          - id: probe_1
+          # ---- Attempt 1 ----
+          - id: http_1
             type: network.http_check
+            if: "{{ LoopItem.target.probe_type == 'http' }}"
             failure_policy: { action: continue }
             params:
               url: "{{ LoopItem.target.url }}"
-              method: "GET"
+              method: "{{ LoopItem.target.method }}"
               timeout: "{{ LoopItem.target.timeout_str }}"
               expected_status: "{{ LoopItem.target.expected_status }}"
               keyword: "{{ LoopItem.target.keyword }}"
-              follow_redirects: true
+              follow_redirects: "{{ LoopItem.target.follow_redirects }}"
+              insecure_skip_verify: "{{ LoopItem.target.insecure_skip_verify }}"
             timeout: "35s"
 
+          - id: tcp_1
+            type: network.tcp
+            if: "{{ LoopItem.target.probe_type == 'tcp' }}"
+            failure_policy: { action: continue }
+            params:
+              host: "{{ LoopItem.target.host }}"
+              port: "{{ LoopItem.target.port }}"
+              timeout: "{{ LoopItem.target.timeout_str }}"
+            timeout: "35s"
+
+          - id: dns_1
+            type: network.dns
+            if: "{{ LoopItem.target.probe_type == 'dns' }}"
+            failure_policy: { action: continue }
+            params:
+              domain: "{{ LoopItem.target.host }}"
+              type: "{{ LoopItem.target.dns_record_type }}"
+            timeout: "15s"
+
+          - id: eval_1
+            type: data.transform
+            depends_on: [http_1, tcp_1, dns_1]
+            failure_policy: { action: continue }
+            params:
+              scriptType: javascript
+              input: >-
+                {"target": {{ LoopItem.target | to_json }},
+                "http_st": "{{ Tasks.http_1.status | default('SKIPPED') }}",
+                "http_err": {{ Tasks.http_1.error | default("") | to_json }},
+                "http": {% if Tasks.http_1.output is defined %}{{ Tasks.http_1.output | to_json }}{% else %}null{% endif %},
+                "tcp_st": "{{ Tasks.tcp_1.status | default('SKIPPED') }}",
+                "tcp_err": {{ Tasks.tcp_1.error | default("") | to_json }},
+                "tcp": {% if Tasks.tcp_1.output is defined %}{{ Tasks.tcp_1.output | to_json }}{% else %}null{% endif %},
+                "dns_st": "{{ Tasks.dns_1.status | default('SKIPPED') }}",
+                "dns_err": {{ Tasks.dns_1.error | default("") | to_json }},
+                "dns": {% if Tasks.dns_1.output is defined %}{{ Tasks.dns_1.output | to_json }}{% else %}null{% endif %}}
+              expression: |
+                (function () {
+                  var t = data.target;
+                  if (t.probe_type === "http") {
+                    if (data.http_st === "COMPLETED" && data.http && typeof data.http.ok === "boolean") {
+                      return {
+                        ok: data.http.ok,
+                        status_code: Number(data.http.status_code) || 0,
+                        latency_ms: Number(data.http.latency_ms) || 0,
+                        keyword_matched: Boolean(data.http.keyword_matched),
+                        error: String(data.http.error || ""),
+                        dns_answer: null,
+                        dns_ok: null,
+                        tcp_reachable: null
+                      };
+                    }
+                    return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.http_err || "HTTP probe failed"), dns_answer: null, dns_ok: null, tcp_reachable: null };
+                  }
+                  if (t.probe_type === "tcp") {
+                    if (data.tcp_st === "COMPLETED" && data.tcp) {
+                      var reach = Boolean(data.tcp.reachable);
+                      return {
+                        ok: reach,
+                        status_code: 0,
+                        latency_ms: 0,
+                        keyword_matched: false,
+                        error: reach ? "" : String(data.tcp.error || "TCP connection failed"),
+                        dns_answer: null,
+                        dns_ok: null,
+                        tcp_reachable: reach
+                      };
+                    }
+                    return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.tcp_err || "TCP probe failed"), dns_answer: null, dns_ok: null, tcp_reachable: false };
+                  }
+                  if (data.dns_st === "COMPLETED" && data.dns) {
+                    var ans = data.dns.answer;
+                    var hasAns = Array.isArray(ans) ? ans.length > 0 : (ans !== null && ans !== undefined && String(ans) !== "");
+                    if (!hasAns) {
+                      return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: "DNS lookup returned no " + t.dns_record_type + " records", dns_answer: ans, dns_ok: false, tcp_reachable: null };
+                    }
+                    var exp = String(t.dns_expect || "");
+                    if (exp) {
+                      var ansStr = typeof ans === "string" ? ans : JSON.stringify(ans);
+                      var matched = ansStr.indexOf(exp) >= 0;
+                      return {
+                        ok: matched,
+                        status_code: 0,
+                        latency_ms: 0,
+                        keyword_matched: matched,
+                        error: matched ? "" : "DNS " + t.dns_record_type + " answer did not contain expected value: " + exp,
+                        dns_answer: ans,
+                        dns_ok: true,
+                        tcp_reachable: null
+                      };
+                    }
+                    return { ok: true, status_code: 0, latency_ms: 0, keyword_matched: false, error: "", dns_answer: ans, dns_ok: true, tcp_reachable: null };
+                  }
+                  return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.dns_err || "DNS lookup failed"), dns_answer: null, dns_ok: false, tcp_reachable: null };
+                })()
+            timeout: "10s"
+
+          # ---- Attempt 2 ----
           - id: retry_wait
             type: core.wait
-            depends_on: [probe_1]
-            if: "{{ Tasks.probe_1.status == 'COMPLETED' and Tasks.probe_1.output is defined and (not Tasks.probe_1.output.ok) and LoopItem.target.retries > 1 }}"
+            depends_on: [eval_1]
+            if: "{{ Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
             params:
               duration: "3s"
             timeout: "10s"
 
-          - id: probe_2
+          - id: http_2
             type: network.http_check
             depends_on: [retry_wait]
-            if: "{{ Tasks.probe_1.status == 'COMPLETED' and Tasks.probe_1.output is defined and (not Tasks.probe_1.output.ok) and LoopItem.target.retries > 1 }}"
+            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
             failure_policy: { action: continue }
             params:
               url: "{{ LoopItem.target.url }}"
-              method: "GET"
+              method: "{{ LoopItem.target.method }}"
               timeout: "{{ LoopItem.target.timeout_str }}"
               expected_status: "{{ LoopItem.target.expected_status }}"
               keyword: "{{ LoopItem.target.keyword }}"
-              follow_redirects: true
+              follow_redirects: "{{ LoopItem.target.follow_redirects }}"
+              insecure_skip_verify: "{{ LoopItem.target.insecure_skip_verify }}"
             timeout: "35s"
 
+          - id: tcp_2
+            type: network.tcp
+            depends_on: [retry_wait]
+            if: "{{ LoopItem.target.probe_type == 'tcp' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
+            failure_policy: { action: continue }
+            params:
+              host: "{{ LoopItem.target.host }}"
+              port: "{{ LoopItem.target.port }}"
+              timeout: "{{ LoopItem.target.timeout_str }}"
+            timeout: "35s"
+
+          - id: dns_2
+            type: network.dns
+            depends_on: [retry_wait]
+            if: "{{ LoopItem.target.probe_type == 'dns' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
+            failure_policy: { action: continue }
+            params:
+              domain: "{{ LoopItem.target.host }}"
+              type: "{{ LoopItem.target.dns_record_type }}"
+            timeout: "15s"
+
+          - id: eval_2
+            type: data.transform
+            depends_on: [http_2, tcp_2, dns_2]
+            if: "{{ Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
+            failure_policy: { action: continue }
+            params:
+              scriptType: javascript
+              input: >-
+                {"target": {{ LoopItem.target | to_json }},
+                "http_st": "{{ Tasks.http_2.status | default('SKIPPED') }}",
+                "http_err": {{ Tasks.http_2.error | default("") | to_json }},
+                "http": {% if Tasks.http_2.output is defined %}{{ Tasks.http_2.output | to_json }}{% else %}null{% endif %},
+                "tcp_st": "{{ Tasks.tcp_2.status | default('SKIPPED') }}",
+                "tcp_err": {{ Tasks.tcp_2.error | default("") | to_json }},
+                "tcp": {% if Tasks.tcp_2.output is defined %}{{ Tasks.tcp_2.output | to_json }}{% else %}null{% endif %},
+                "dns_st": "{{ Tasks.dns_2.status | default('SKIPPED') }}",
+                "dns_err": {{ Tasks.dns_2.error | default("") | to_json }},
+                "dns": {% if Tasks.dns_2.output is defined %}{{ Tasks.dns_2.output | to_json }}{% else %}null{% endif %}}
+              expression: |
+                (function () {
+                  var t = data.target;
+                  if (t.probe_type === "http") {
+                    if (data.http_st === "COMPLETED" && data.http && typeof data.http.ok === "boolean") {
+                      return {
+                        ok: data.http.ok,
+                        status_code: Number(data.http.status_code) || 0,
+                        latency_ms: Number(data.http.latency_ms) || 0,
+                        keyword_matched: Boolean(data.http.keyword_matched),
+                        error: String(data.http.error || ""),
+                        dns_answer: null,
+                        dns_ok: null,
+                        tcp_reachable: null
+                      };
+                    }
+                    return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.http_err || "HTTP probe failed"), dns_answer: null, dns_ok: null, tcp_reachable: null };
+                  }
+                  if (t.probe_type === "tcp") {
+                    if (data.tcp_st === "COMPLETED" && data.tcp) {
+                      var reach = Boolean(data.tcp.reachable);
+                      return {
+                        ok: reach,
+                        status_code: 0,
+                        latency_ms: 0,
+                        keyword_matched: false,
+                        error: reach ? "" : String(data.tcp.error || "TCP connection failed"),
+                        dns_answer: null,
+                        dns_ok: null,
+                        tcp_reachable: reach
+                      };
+                    }
+                    return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.tcp_err || "TCP probe failed"), dns_answer: null, dns_ok: null, tcp_reachable: false };
+                  }
+                  if (data.dns_st === "COMPLETED" && data.dns) {
+                    var ans = data.dns.answer;
+                    var hasAns = Array.isArray(ans) ? ans.length > 0 : (ans !== null && ans !== undefined && String(ans) !== "");
+                    if (!hasAns) {
+                      return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: "DNS lookup returned no " + t.dns_record_type + " records", dns_answer: ans, dns_ok: false, tcp_reachable: null };
+                    }
+                    var exp = String(t.dns_expect || "");
+                    if (exp) {
+                      var ansStr = typeof ans === "string" ? ans : JSON.stringify(ans);
+                      var matched = ansStr.indexOf(exp) >= 0;
+                      return {
+                        ok: matched,
+                        status_code: 0,
+                        latency_ms: 0,
+                        keyword_matched: matched,
+                        error: matched ? "" : "DNS " + t.dns_record_type + " answer did not contain expected value: " + exp,
+                        dns_answer: ans,
+                        dns_ok: true,
+                        tcp_reachable: null
+                      };
+                    }
+                    return { ok: true, status_code: 0, latency_ms: 0, keyword_matched: false, error: "", dns_answer: ans, dns_ok: true, tcp_reachable: null };
+                  }
+                  return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.dns_err || "DNS lookup failed"), dns_answer: null, dns_ok: false, tcp_reachable: null };
+                })()
+            timeout: "10s"
+
+          # ---- Attempt 3 ----
           - id: retry_wait_2
             type: core.wait
-            depends_on: [probe_2]
-            if: "{{ Tasks.probe_2.status == 'COMPLETED' and Tasks.probe_2.output is defined and (not Tasks.probe_2.output.ok) and LoopItem.target.retries >= 3 }}"
+            depends_on: [eval_2]
+            if: "{{ Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
             params:
               duration: "3s"
             timeout: "10s"
 
-          - id: probe_3
+          - id: http_3
             type: network.http_check
             depends_on: [retry_wait_2]
-            if: "{{ Tasks.probe_2.status == 'COMPLETED' and Tasks.probe_2.output is defined and (not Tasks.probe_2.output.ok) and LoopItem.target.retries >= 3 }}"
+            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
             failure_policy: { action: continue }
             params:
               url: "{{ LoopItem.target.url }}"
-              method: "GET"
+              method: "{{ LoopItem.target.method }}"
               timeout: "{{ LoopItem.target.timeout_str }}"
               expected_status: "{{ LoopItem.target.expected_status }}"
               keyword: "{{ LoopItem.target.keyword }}"
-              follow_redirects: true
+              follow_redirects: "{{ LoopItem.target.follow_redirects }}"
+              insecure_skip_verify: "{{ LoopItem.target.insecure_skip_verify }}"
             timeout: "35s"
 
+          - id: tcp_3
+            type: network.tcp
+            depends_on: [retry_wait_2]
+            if: "{{ LoopItem.target.probe_type == 'tcp' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
+            failure_policy: { action: continue }
+            params:
+              host: "{{ LoopItem.target.host }}"
+              port: "{{ LoopItem.target.port }}"
+              timeout: "{{ LoopItem.target.timeout_str }}"
+            timeout: "35s"
+
+          - id: dns_3
+            type: network.dns
+            depends_on: [retry_wait_2]
+            if: "{{ LoopItem.target.probe_type == 'dns' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
+            failure_policy: { action: continue }
+            params:
+              domain: "{{ LoopItem.target.host }}"
+              type: "{{ LoopItem.target.dns_record_type }}"
+            timeout: "15s"
+
+          - id: eval_3
+            type: data.transform
+            depends_on: [http_3, tcp_3, dns_3]
+            if: "{{ Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
+            failure_policy: { action: continue }
+            params:
+              scriptType: javascript
+              input: >-
+                {"target": {{ LoopItem.target | to_json }},
+                "http_st": "{{ Tasks.http_3.status | default('SKIPPED') }}",
+                "http_err": {{ Tasks.http_3.error | default("") | to_json }},
+                "http": {% if Tasks.http_3.output is defined %}{{ Tasks.http_3.output | to_json }}{% else %}null{% endif %},
+                "tcp_st": "{{ Tasks.tcp_3.status | default('SKIPPED') }}",
+                "tcp_err": {{ Tasks.tcp_3.error | default("") | to_json }},
+                "tcp": {% if Tasks.tcp_3.output is defined %}{{ Tasks.tcp_3.output | to_json }}{% else %}null{% endif %},
+                "dns_st": "{{ Tasks.dns_3.status | default('SKIPPED') }}",
+                "dns_err": {{ Tasks.dns_3.error | default("") | to_json }},
+                "dns": {% if Tasks.dns_3.output is defined %}{{ Tasks.dns_3.output | to_json }}{% else %}null{% endif %}}
+              expression: |
+                (function () {
+                  var t = data.target;
+                  if (t.probe_type === "http") {
+                    if (data.http_st === "COMPLETED" && data.http && typeof data.http.ok === "boolean") {
+                      return {
+                        ok: data.http.ok,
+                        status_code: Number(data.http.status_code) || 0,
+                        latency_ms: Number(data.http.latency_ms) || 0,
+                        keyword_matched: Boolean(data.http.keyword_matched),
+                        error: String(data.http.error || ""),
+                        dns_answer: null,
+                        dns_ok: null,
+                        tcp_reachable: null
+                      };
+                    }
+                    return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.http_err || "HTTP probe failed"), dns_answer: null, dns_ok: null, tcp_reachable: null };
+                  }
+                  if (t.probe_type === "tcp") {
+                    if (data.tcp_st === "COMPLETED" && data.tcp) {
+                      var reach = Boolean(data.tcp.reachable);
+                      return {
+                        ok: reach,
+                        status_code: 0,
+                        latency_ms: 0,
+                        keyword_matched: false,
+                        error: reach ? "" : String(data.tcp.error || "TCP connection failed"),
+                        dns_answer: null,
+                        dns_ok: null,
+                        tcp_reachable: reach
+                      };
+                    }
+                    return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.tcp_err || "TCP probe failed"), dns_answer: null, dns_ok: null, tcp_reachable: false };
+                  }
+                  if (data.dns_st === "COMPLETED" && data.dns) {
+                    var ans = data.dns.answer;
+                    var hasAns = Array.isArray(ans) ? ans.length > 0 : (ans !== null && ans !== undefined && String(ans) !== "");
+                    if (!hasAns) {
+                      return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: "DNS lookup returned no " + t.dns_record_type + " records", dns_answer: ans, dns_ok: false, tcp_reachable: null };
+                    }
+                    var exp = String(t.dns_expect || "");
+                    if (exp) {
+                      var ansStr = typeof ans === "string" ? ans : JSON.stringify(ans);
+                      var matched = ansStr.indexOf(exp) >= 0;
+                      return {
+                        ok: matched,
+                        status_code: 0,
+                        latency_ms: 0,
+                        keyword_matched: matched,
+                        error: matched ? "" : "DNS " + t.dns_record_type + " answer did not contain expected value: " + exp,
+                        dns_answer: ans,
+                        dns_ok: true,
+                        tcp_reachable: null
+                      };
+                    }
+                    return { ok: true, status_code: 0, latency_ms: 0, keyword_matched: false, error: "", dns_answer: ans, dns_ok: true, tcp_reachable: null };
+                  }
+                  return { ok: false, status_code: 0, latency_ms: 0, keyword_matched: false, error: String(data.dns_err || "DNS lookup failed"), dns_answer: null, dns_ok: false, tcp_reachable: null };
+                })()
+            timeout: "10s"
+
+          # ---- SSL & Failure Diagnostics ----
           - id: ssl_check
             type: network.ssl
-            depends_on: [probe_1]
+            depends_on: [http_1]
             if: "{{ LoopItem.target.scheme == 'https' }}"
             failure_policy: { action: continue }
             params:
@@ -211,8 +719,8 @@ definition:
 
           - id: dns_diag
             type: network.dns
-            depends_on: [probe_3]
-            if: "{{ Tasks.probe_1.status == 'COMPLETED' and Tasks.probe_1.output is defined and (not Tasks.probe_1.output.ok) and (not (Tasks.probe_2.status == 'COMPLETED' and Tasks.probe_2.output is defined and Tasks.probe_2.output.ok)) and (not (Tasks.probe_3.status == 'COMPLETED' and Tasks.probe_3.output is defined and Tasks.probe_3.output.ok)) }}"
+            depends_on: [eval_1, eval_2, eval_3]
+            if: "{{ LoopItem.target.probe_type != 'dns' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (Tasks.eval_2.status != 'COMPLETED' or not Tasks.eval_2.output.data.ok) and (Tasks.eval_3.status != 'COMPLETED' or not Tasks.eval_3.output.data.ok) }}"
             failure_policy: { action: continue }
             params:
               domain: "{{ LoopItem.target.host }}"
@@ -221,8 +729,8 @@ definition:
 
           - id: tcp_diag
             type: network.tcp
-            depends_on: [probe_3]
-            if: "{{ Tasks.probe_1.status == 'COMPLETED' and Tasks.probe_1.output is defined and (not Tasks.probe_1.output.ok) and (not (Tasks.probe_2.status == 'COMPLETED' and Tasks.probe_2.output is defined and Tasks.probe_2.output.ok)) and (not (Tasks.probe_3.status == 'COMPLETED' and Tasks.probe_3.output is defined and Tasks.probe_3.output.ok)) }}"
+            depends_on: [eval_1, eval_2, eval_3]
+            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (Tasks.eval_2.status != 'COMPLETED' or not Tasks.eval_2.output.data.ok) and (Tasks.eval_3.status != 'COMPLETED' or not Tasks.eval_3.output.data.ok) }}"
             failure_policy: { action: continue }
             params:
               host: "{{ LoopItem.target.host }}"
@@ -232,22 +740,19 @@ definition:
 
           - id: summarize
             type: data.transform
-            depends_on: [probe_3, ssl_check, dns_diag, tcp_diag]
+            depends_on: [eval_1, eval_2, eval_3, ssl_check, dns_diag, tcp_diag]
             if: "{{ LoopItem.target.url != '' }}"
             failure_policy: { action: continue }
             params:
               scriptType: javascript
               input: >-
                 {"target": {{ LoopItem.target | to_json }},
-                "p1_st": "{{ Tasks.probe_1.status }}",
-                "p1_err": {{ Tasks.probe_1.error | default("") | to_json }},
-                "p1": {% if Tasks.probe_1.output is defined %}{{ Tasks.probe_1.output | to_json }}{% else %}null{% endif %},
-                "p2_st": "{{ Tasks.probe_2.status | default('SKIPPED') }}",
-                "p2_err": {{ Tasks.probe_2.error | default("") | to_json }},
-                "p2": {% if Tasks.probe_2.output is defined %}{{ Tasks.probe_2.output | to_json }}{% else %}null{% endif %},
-                "p3_st": "{{ Tasks.probe_3.status | default('SKIPPED') }}",
-                "p3_err": {{ Tasks.probe_3.error | default("") | to_json }},
-                "p3": {% if Tasks.probe_3.output is defined %}{{ Tasks.probe_3.output | to_json }}{% else %}null{% endif %},
+                "e1_st": "{{ Tasks.eval_1.status | default('SKIPPED') }}",
+                "e1": {% if Tasks.eval_1.output is defined %}{{ Tasks.eval_1.output.data | to_json }}{% else %}null{% endif %},
+                "e2_st": "{{ Tasks.eval_2.status | default('SKIPPED') }}",
+                "e2": {% if Tasks.eval_2.output is defined %}{{ Tasks.eval_2.output.data | to_json }}{% else %}null{% endif %},
+                "e3_st": "{{ Tasks.eval_3.status | default('SKIPPED') }}",
+                "e3": {% if Tasks.eval_3.output is defined %}{{ Tasks.eval_3.output.data | to_json }}{% else %}null{% endif %},
                 "ssl_st": "{{ Tasks.ssl_check.status | default('SKIPPED') }}",
                 "ssl_err": {{ Tasks.ssl_check.error | default("") | to_json }},
                 "ssl": {% if Tasks.ssl_check.output is defined %}{{ Tasks.ssl_check.output | to_json }}{% else %}null{% endif %},
@@ -260,21 +765,26 @@ definition:
               expression: |
                 (function () {
                   var t = data.target;
-                  var p3Ran = data.p3_st === "COMPLETED" && data.p3 !== null;
-                  var p2Ran = data.p2_st === "COMPLETED" && data.p2 !== null;
-                  var attempts = p3Ran ? 3 : (p2Ran ? 2 : 1);
+                  var e3Ran = data.e3_st === "COMPLETED" && data.e3 !== null;
+                  var e2Ran = data.e2_st === "COMPLETED" && data.e2 !== null;
+                  var attempts = e3Ran ? 3 : (e2Ran ? 2 : 1);
                   var retried = attempts > 1;
-                  var active = p3Ran ? data.p3 : (p2Ran ? data.p2 : data.p1);
-                  var ok = false, statusCode = 0, latencyMs = 0, keywordMatched = false, errMsg = "";
+                  var active = e3Ran ? data.e3 : (e2Ran ? data.e2 : data.e1);
 
-                  if (active && typeof active.ok === "boolean") {
-                    ok = active.ok;
+                  var ok = false, statusCode = 0, latencyMs = 0, keywordMatched = false, errMsg = "";
+                  var dnsAnswer = null, dnsOk = null, tcpReachable = null;
+
+                  if (active) {
+                    ok = Boolean(active.ok);
                     statusCode = Number(active.status_code) || 0;
                     latencyMs = Number(active.latency_ms) || 0;
                     keywordMatched = Boolean(active.keyword_matched);
                     errMsg = String(active.error || "");
+                    dnsAnswer = active.dns_answer !== undefined ? active.dns_answer : null;
+                    dnsOk = active.dns_ok !== undefined ? active.dns_ok : null;
+                    tcpReachable = active.tcp_reachable !== undefined ? active.tcp_reachable : null;
                   } else {
-                    errMsg = String(data.p3_err || data.p2_err || data.p1_err || "HTTP probe failed");
+                    errMsg = "probe did not complete";
                   }
 
                   var sslValid = null, sslNotAfter = "", sslDaysRemaining = null, sslIssuer = "", sslError = "";
@@ -296,32 +806,47 @@ definition:
                     }
                   }
 
-                  var dnsOk = null, tcpReachable = null;
                   if (!ok) {
-                    if (data.dns_st === "COMPLETED" && data.dns) dnsOk = true;
-                    else if (data.dns_st === "FAILED") dnsOk = false;
-
-                    if (data.tcp_st === "COMPLETED" && data.tcp) tcpReachable = Boolean(data.tcp.reachable);
-                    else if (data.tcp_st === "FAILED") tcpReachable = false;
+                    if (t.probe_type !== "dns") {
+                      if (data.dns_st === "COMPLETED" && data.dns) dnsOk = true;
+                      else if (data.dns_st === "FAILED") dnsOk = false;
+                    }
+                    if (t.probe_type === "http") {
+                      if (data.tcp_st === "COMPLETED" && data.tcp) tcpReachable = Boolean(data.tcp.reachable);
+                      else if (data.tcp_st === "FAILED") tcpReachable = false;
+                    }
                   }
 
                   var stage = "none";
                   if (!ok) {
                     var lowErr = errMsg.toLowerCase();
-                    if (dnsOk === false) stage = "dns";
-                    else if (tcpReachable === false) stage = "tcp";
-                    else if (lowErr.indexOf("tls") >= 0 || lowErr.indexOf("x509") >= 0 || lowErr.indexOf("certificate") >= 0) stage = "tls";
-                    else if (statusCode > 0 && !keywordMatched && t.keyword) stage = "keyword";
-                    else if (statusCode > 0) stage = "http_status";
-                    else if (lowErr.indexOf("timeout") >= 0 || lowErr.indexOf("deadline exceeded") >= 0) stage = "timeout";
-                    else stage = "http_error";
+                    if (t.probe_type === "dns") {
+                      stage = dnsOk === true ? "dns_match" : "dns";
+                    } else if (t.probe_type === "tcp") {
+                      stage = dnsOk === false ? "dns" : "tcp";
+                    } else {
+                      if (dnsOk === false) stage = "dns";
+                      else if (tcpReachable === false) stage = "tcp";
+                      else if (lowErr.indexOf("tls") >= 0 || lowErr.indexOf("x509") >= 0 || lowErr.indexOf("certificate") >= 0) stage = "tls";
+                      else if (statusCode > 0 && !keywordMatched && t.keyword) stage = "keyword";
+                      else if (statusCode > 0) stage = "http_status";
+                      else if (lowErr.indexOf("timeout") >= 0 || lowErr.indexOf("deadline exceeded") >= 0) stage = "timeout";
+                      else stage = "http_error";
+                    }
                   }
 
                   return {
                     target: t.target,
                     url: t.url,
+                    probe_type: t.probe_type,
+                    port: t.port,
+                    method: t.method,
                     expected_status: t.expected_status,
                     keyword: t.keyword,
+                    dns_record_type: t.probe_type === "dns" ? t.dns_record_type : "",
+                    dns_expect: t.probe_type === "dns" ? t.dns_expect : "",
+                    dns_answer: dnsAnswer,
+                    latency_warning_ms: t.latency_warning_ms,
                     ok: ok,
                     status_code: statusCode,
                     latency_ms: latencyMs,
@@ -341,7 +866,7 @@ definition:
                 })()
             timeout: "15s"
         output:
-          result: "{% if Tasks.summarize.output is defined %}{{ Tasks.summarize.output.data | to_json }}{% else %}{\"target\": \"{{ LoopItem.target.target }}\", \"url\": \"{{ LoopItem.target.url }}\", \"ok\": false, \"status_code\": 0, \"latency_ms\": 0, \"attempts\": 1, \"retried\": false, \"keyword_matched\": false, \"error\": \"probe did not complete\", \"failure_stage\": \"http_error\"}{% endif %}"
+          result: "{% if Tasks.summarize.output is defined %}{{ Tasks.summarize.output.data | to_json }}{% else %}{\"target\": \"{{ LoopItem.target.target }}\", \"url\": \"{{ LoopItem.target.url }}\", \"probe_type\": \"{{ LoopItem.target.probe_type }}\", \"ok\": false, \"status_code\": 0, \"latency_ms\": 0, \"attempts\": 1, \"retried\": false, \"keyword_matched\": false, \"error\": \"probe did not complete\", \"failure_stage\": \"http_error\"}{% endif %}"
       timeout: "2m30s"
 
     - id: aggregate
@@ -396,7 +921,7 @@ definition:
               if (!r || !r.target) continue;
 
               if (r.ok) up++; else down++;
-              if (Number(r.status_code) > 0) {
+              if (r.probe_type === "http" && Number(r.status_code) > 0) {
                 latSum += Number(r.latency_ms) || 0;
                 latCount++;
               }
