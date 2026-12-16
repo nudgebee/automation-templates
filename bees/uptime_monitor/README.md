@@ -1,21 +1,43 @@
 # Uptime Monitor
 
-Monitors configured HTTP and HTTPS URLs every 5 minutes — like UptimeRobot or Uptime Kuma — and keeps a live uptime and response-time dashboard, sends state-change alerts when endpoints fail or recover, and optionally triggers Nudgebee AI investigation on outages.
+Monitors configured HTTP/HTTPS URLs, TCP ports, and DNS records every 5 minutes — like UptimeRobot or Uptime Kuma — and keeps a live uptime and response-time dashboard, sends state-change alerts when endpoints fail or recover, and optionally triggers Nudgebee AI investigation on outages.
 
 ## What it checks
 
-1. **HTTP/HTTPS availability (`network.http_check`)**: GET probe with configurable timeout, expected status codes/ranges (default `200-299`), and optional response-body keyword matching.
-2. **Confirmation retry**: Supports 1 to 3 configurable probe attempts per sweep (`retries`, default `2`), waiting 3 seconds between retries before declaring `DOWN` to avoid transient network blips.
-3. **Failure layer diagnostics (`network.dns`, `network.tcp`)**: On confirmed failures, checks DNS resolution and TCP port connectivity so findings tell you whether DNS, TCP, TLS, HTTP status, or keyword matching failed.
-4. **TLS/SSL expiry (`network.ssl`)**: Checks certificate validity and days remaining for every `https://` endpoint (warning at `ssl_expiry_warning_days`, critical at `<= 3` days or expired).
-5. **Latency threshold**: Flags reachable endpoints exceeding `latency_warning_ms` as `degraded`.
+1. **HTTP/HTTPS availability (`network.http_check`)**: GET or HEAD probe with configurable timeout, expected status codes/ranges (default `200-299`), optional response-body keyword matching, redirect control, and optional TLS skip-verify for self-signed endpoints.
+2. **TCP port reachability (`network.tcp`)**: `tcp://host:port` checks for databases, caches, gRPC endpoints, or internal services (IPv4, hostname, or `[ipv6]:port`).
+3. **DNS resolution (`network.dns`)**: `dns://domain` checks for `A`, `AAAA`, `CNAME`, `MX`, `TXT`, or `NS` records, with optional expected-value substring matching.
+4. **Confirmation retry**: Supports 1 to 3 configurable probe attempts per sweep (`retries`, default `2`), waiting 3 seconds between retries before declaring `DOWN` to avoid transient network blips.
+5. **Failure layer diagnostics (`network.dns`, `network.tcp`)**: On confirmed failures, checks DNS resolution and TCP port connectivity so findings tell you whether DNS, TCP, TLS, HTTP status, or keyword matching failed.
+6. **TLS/SSL expiry (`network.ssl`)**: Checks certificate validity and days remaining for every `https://` endpoint (warning at `ssl_expiry_warning_days`, critical at `<= 3` days or expired).
+7. **Latency threshold**: Flags reachable HTTP/HTTPS endpoints exceeding `latency_warning_ms` (or a per-URL `latency_ms` override) as `degraded`.
 
-## URL configuration format
+## Endpoint configuration format
 
-Comma-separated list in the `urls` setting:
-- Plain URL: `https://acme.com`
-- Named URL with custom expected status and/or keyword: `name=url|expected_status|keyword`
-  - Example: `api=https://api.acme.com/health|200|ok,auth=https://auth.acme.com/ready|200-204,web=https://acme.com`
+Multiline textarea (one endpoint per line, or comma-separated) in the `urls` setting. Blank lines and `#` comments (full-line `# ...` or inline `  # ...`) are ignored:
+
+```text
+# Production web & API
+api=https://api.acme.com/health|200|ok
+collector=https://collector.acme.com/health|200+404|method=HEAD|timeout=5|latency_ms=500
+internal=https://internal.acme.local/ready|insecure=true|follow_redirects=false
+
+# Infrastructure TCP ports & DNS
+postgres=tcp://db.internal:5432|timeout=5
+acme-mx=dns://acme.com|MX
+acme-spf=dns://acme.com|record=TXT|expect=v=spf1
+```
+
+Supported per-endpoint `|key=value` options (can be combined in any order, or used alongside positional `|expected_status|keyword`):
+- `method=GET|HEAD` (HTTP/HTTPS, default `GET`; `HEAD` cannot be combined with `keyword`)
+- `timeout=1..30` (seconds, overrides `timeout_seconds`)
+- `insecure=true|false` (HTTP/HTTPS, skips TLS cert verification on the HTTP probe)
+- `follow_redirects=true|false` (HTTP/HTTPS, default `true`)
+- `latency_ms=<number>` (HTTP/HTTPS, overrides `latency_warning_ms`; `0` disables)
+- `status=<codes>` (HTTP/HTTPS, e.g. `status=200+204` or `status=200-299`)
+- `keyword=<text>` (HTTP/HTTPS response body substring)
+- `record=A|AAAA|CNAME|MX|TXT|NS` (DNS, default `A`)
+- `expect=<text>` (DNS expected record substring)
 
 ## Notifications & Investigation
 
@@ -32,5 +54,5 @@ Installs the **Uptime monitor** dashboard showing:
 
 ## Limits
 
-- Checks run on a 5-minute schedule (`*/5 * * * *`), up to 20 URLs per install.
+- Checks run on a 5-minute schedule (`*/5 * * * *`), up to 30 targets per install.
 - Outbound HTTP/TCP/SSL probes obey `runbook-server`'s SSRF policy (`safehttp`): private/loopback IPs are blocked unless explicitly permitted via `runbook_server_task_allowed_cidrs`.

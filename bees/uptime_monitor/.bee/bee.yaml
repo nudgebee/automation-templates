@@ -1,8 +1,8 @@
 schema: bee/v1
 name: uptime_monitor                      # canonical: snake_case, fixed forever
 display_name: Uptime Monitor
-version: 0.0.1
-description: Monitors your configured HTTP and HTTPS URLs every 5 minutes — checking status codes, response latency, optional response keywords, and TLS certificate expiration, with confirmation retries and DNS/TCP failure diagnostics. Sends state-change notifications when an endpoint goes down, degrades, or recovers, tracks rolling today/7d/30d uptime and response times on the dashboard, and optionally opens and auto-resolves Nudgebee Events for AI root-cause investigation.
+version: 0.1.0
+description: Monitors your configured HTTP/HTTPS URLs, TCP ports, and DNS records every 5 minutes — checking status codes, response latency, optional response keywords, TLS certificate expiration, TCP reachability, and DNS resolution, with confirmation retries and DNS/TCP failure diagnostics. Sends state-change notifications when an endpoint goes down, degrades, or recovers, tracks rolling today/7d/30d uptime and response times on the dashboard, and optionally opens and auto-resolves Nudgebee Events for AI root-cause investigation.
 author: { name: Nudgebee }
 
 install:
@@ -12,8 +12,9 @@ install:
 settings:
   urls:
     type: string
+    multiline: true
     title: URLs to monitor
-    description: "Comma-separated endpoints to check. Each entry can be a plain URL or `name=url|expected_status|keyword` (expected_status defaults to 200-299, keyword is optional). Example: api=https://api.acme.com/health|200|ok,web=https://acme.com"
+    description: "One endpoint per line (or comma-separated); `#` comments and blank lines are ignored. Supports `http://`/`https://` (plain URL or `name=url|expected_status|keyword` plus optional `|key=value` flags: `method=HEAD`, `timeout=5`, `insecure=true`, `follow_redirects=false`, `latency_ms=500`, `status=200+404`, `keyword=ok`), `tcp://host:port` (optional `|timeout=5`), and `dns://domain` (optional `|MX` or `|record=TXT|expect=v=spf1`)."
     required: true
   timeout_seconds:
     type: number

@@ -1,0 +1,5 @@
+name: "TCP port and DNS monitors report status without distorting HTTP latency metrics"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: all_up
+  runs: [check_urls]

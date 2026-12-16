@@ -1,0 +1,5 @@
+name: "Multiline URL list with comments and per-URL options probes cleanly"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: all_up
+  runs: [check_urls]
