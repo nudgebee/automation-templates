@@ -21,7 +21,8 @@ how serious it is (`[security · high]`). It never approves or requests changes.
   (`api/**:security;ui/**:design`).
 
 ## Setup
-1. Install the task agent and choose your GitHub integration and a **Workflow Webhook** integration.
+1. Install the task agent on an account, or on one environment, and choose your GitHub integration and a
+   **Workflow Webhook** integration. On an environment, both must be integrations of that environment.
 2. In GitHub (organization or repository settings → Webhooks), add the Workflow Webhook's URL, content type
    `application/json`, and select only **Issue comments**.
 3. List the repositories it may review in **Repositories**.
@@ -33,3 +34,5 @@ how serious it is (`[security · high]`). It never approves or requests changes.
 - Pull requests over **Largest change reviewed** lines (default 10000) get a note instead of a review.
 - One review per pull request per 15 minutes.
 - GitHub only.
+- Installed on an environment, it goes on one environment only, and has no dashboard yet: its reviews are listed
+  on the task agent's page.
