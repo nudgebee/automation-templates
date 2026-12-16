@@ -3,7 +3,9 @@
 # read the repository's own review rules at the merge base (so a pull request cannot change its own review),
 # and review the change with read-only tools. It posts the summary plus comments on changed lines; findings
 # off the diff, or over the comment limit, go into the summary. Review mode only reads: it has no git or shell.
-# Change tier (it posts on GitHub): runs without asking outside production, asks first in production.
+# Read tier: a comment-only review approves nothing and blocks no merge, so it runs on its own wherever the
+# install's mode allows, production included. Policies still decide it as a change, and a workspace set to AI
+# read-only still refuses it.
 summary: Review one pull request and post one comment-only review.
 slug: code_review__review_pr
 name: "Review a pull request"

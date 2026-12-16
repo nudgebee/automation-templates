@@ -34,5 +34,4 @@ how serious it is (`[security · high]`). It never approves or requests changes.
 - Pull requests over **Largest change reviewed** lines (default 10000) get a note instead of a review.
 - One review per pull request per 15 minutes.
 - GitHub only.
-- Installed on an environment, it goes on one environment only, and has no dashboard yet: its reviews are listed
-  on the task agent's page.
+- Installed on an environment, it goes on one environment only.
