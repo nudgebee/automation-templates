@@ -97,17 +97,16 @@ Use `transition` and `incident` returned by `check_urls` (`opened`, `ongoing`, `
    - Keep `link: "/investigate?id=<event_id>"` if `incident.event_id` is non-empty.
 
 3. **`transition == "resolved"`** (`DOWN → UP`):
-   - If `trigger_investigation` is `true` and `incident` is present (`incident.finding_id` exists):
+   - If `trigger_investigation` is `true`:
      - Call `report_outage` with:
        - `status`: `"RESOLVED"`
        - `target`: `<target>`
        - `url`: `<url>`
-       - `finding_id`: `incident.finding_id`
+       - `finding_id`: `incident.finding_id` if present, or omit/empty string (resolves all open events matching `fingerprint`)
        - `fingerprint`: `"uptime_monitor:<target>"`
        - `priority`: `<investigation_priority>`
        - `title`: `"URL recovered: <target>"`
        - `description`: `"Endpoint <url> recovered (HTTP <status_code>, <latency_ms> ms) after outage since <incident.started_at>."`
-       - `evidence_markdown`: markdown recovery confirmation with status code, latency, and outage start timestamp.
        - `trigger_ai_analysis`: `false`
    - Emit `incidents_opened` metric = `0` for `target`.
 
