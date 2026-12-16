@@ -1,0 +1,5 @@
+name: "Reachable URL exceeds latency_warning_ms threshold - reports degraded verdict"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: degraded
+  runs: [check_urls]

@@ -1,0 +1,5 @@
+name: "URL transitions UP to DOWN with trigger_investigation true - opens FIRING event via report_outage"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: outage
+  runs: [check_urls, report_outage]

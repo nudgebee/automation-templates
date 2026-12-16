@@ -1,0 +1,5 @@
+name: "HTTPS certificate expires within ssl_expiry_warning_days - reports degraded verdict"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: degraded
+  runs: [check_urls]

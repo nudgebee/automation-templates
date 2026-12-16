@@ -1,0 +1,86 @@
+# Opens or resolves a Nudgebee Event when a monitored URL transitions between UP and DOWN.
+# Uses events.store (TierRead), so it runs unattended when trigger_investigation is enabled.
+summary: Open or resolve a Nudgebee Event for a URL outage, optionally triggering AI root-cause investigation.
+slug: uptime_monitor__report_outage
+name: "Report URL outage event"
+description: "Stores a FIRING Nudgebee Event (with AI investigation when enabled) when a monitored URL goes down, and sends RESOLVED when it recovers."
+version: 1.0.0
+account_only: true
+mode:
+  prod: auto
+  non_prod: auto
+definition:
+  version: "v1"
+  inputs:
+    - { id: status, type: string, required: true, description: "FIRING to open an outage event, or RESOLVED when the URL recovers" }
+    - { id: target, type: string, required: true, description: "Endpoint target label" }
+    - { id: url, type: string, required: true, description: "Full URL that failed or recovered" }
+    - { id: finding_id, type: string, required: false, default: "", description: "Unique firing ID for this outage episode; auto-generated on FIRING if omitted, optional on RESOLVED to close open events by fingerprint" }
+    - { id: fingerprint, type: string, required: true, description: "Stable deduplication fingerprint per endpoint" }
+    - { id: priority, type: string, required: false, default: "HIGH", description: "Event priority (HIGH or MEDIUM)" }
+    - { id: title, type: string, required: true, description: "Short event title" }
+    - { id: description, type: string, required: true, description: "Detailed failure or recovery summary" }
+    - { id: evidence_markdown, type: string, required: false, default: "", description: "Markdown diagnostics card attached to FIRING events" }
+    - { id: trigger_ai_analysis, type: boolean, required: false, default: true, description: "Whether Nudgebee should auto-trigger AI investigation on this event" }
+  triggers:
+    - type: manual
+  tasks:
+    - id: store_firing
+      type: events.store
+      if: "{{ (Inputs.status | upper) == 'FIRING' }}"
+      params:
+        trigger_ai_analysis: "{{ Inputs.trigger_ai_analysis | default(true) }}"
+        trigger_notification_im: true
+        event:
+          status: "FIRING"
+          finding_id: "{% if Inputs.finding_id %}{{ Inputs.finding_id }}{% else %}uptime_monitor:{{ Inputs.target }}:{{ datetime }}{% endif %}"
+          fingerprint: "{{ Inputs.fingerprint }}"
+          title: "{{ Inputs.title }}"
+          description: "{{ Inputs.description }}"
+          priority: "{{ Inputs.priority | default('HIGH') }}"
+          aggregation_key: "uptime_monitor_url_down"
+          finding_type: "url_health_check_failed"
+          subject_name: "{{ Inputs.target }}"
+          subject_type: "url"
+          category: "availability"
+          source: "automation"
+          starts_at: "{{ timestamp_iso }}"
+          labels:
+            bee: "uptime_monitor"
+            probe: "synthetic"
+            target: "{{ Inputs.target }}"
+            url: "{{ Inputs.url }}"
+          evidences:
+            - type: markdown
+              title: "Health Check Diagnostics"
+              content: "{% if Inputs.evidence_markdown %}{{ Inputs.evidence_markdown }}{% else %}{{ Inputs.description }}{% endif %}"
+      timeout: "30s"
+    - id: store_resolved
+      type: events.store
+      if: "{{ (Inputs.status | upper) != 'FIRING' }}"
+      params:
+        trigger_ai_analysis: false
+        trigger_notification_im: true
+        event:
+          status: "{{ Inputs.status | upper }}"
+          finding_id: "{{ Inputs.finding_id | default('') }}"
+          fingerprint: "{{ Inputs.fingerprint }}"
+          title: "{{ Inputs.title }}"
+          description: "{{ Inputs.description }}"
+          priority: "{{ Inputs.priority | default('HIGH') }}"
+          aggregation_key: "uptime_monitor_url_down"
+          finding_type: "url_health_check_failed"
+          subject_name: "{{ Inputs.target }}"
+          subject_type: "url"
+          category: "availability"
+          source: "automation"
+          ends_at: "{{ timestamp_iso }}"
+          labels:
+            bee: "uptime_monitor"
+            probe: "synthetic"
+            target: "{{ Inputs.target }}"
+            url: "{{ Inputs.url }}"
+      timeout: "30s"
+  output:
+    result: "{% if (Inputs.status | upper) == 'FIRING' %}{{ Tasks.store_firing.output }}{% else %}{{ Tasks.store_resolved.output }}{% endif %}"
+  timeout: "1m"

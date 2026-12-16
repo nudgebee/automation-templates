@@ -1,0 +1,5 @@
+name: "URL fails health check with trigger_investigation false - reports outage without opening event"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: outage
+  runs: [check_urls]
