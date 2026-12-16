@@ -62,6 +62,8 @@ Answers are stored as they were typed: Slack sends `&`, `<` and `>` as `&amp;`, 
 stored update reads them back. Updates stored before 0.9.0 keep the escaped text.
 
 ## Setup
+- Install it on an account, or on an environment: it needs neither an account's data nor its access, only
+  Slack. On an environment, its dashboard shows that environment's standup.
 - **Team**: `name:slack_member_id` per person, comma-separated.
 - **Standup channel**: where the summaries go. The Nudgebee Slack app must be in it.
 - **Working days**: for example `mon,tue,wed,thu,fri,sat` for a six-day week.
@@ -83,6 +85,11 @@ stored update reads them back. Updates stored before 0.9.0 keep the escaped text
   still reads as completed.
 - Attendance has one row per person for each close, latest on top, not one per month.
 - The Person picker lists every name in the account's task agent findings until the platform release with scoped dashboard variables is installed; after that, an install or update of this bee lists only its own people.
+
+## 0.12.0
+- Can be installed on an environment instead of an account. Its dashboard is made there too, pinned to the
+  environment, on a Nudgebee release that shows task agent dashboards on environments; on an older one the
+  install goes on without the dashboard, and the next update makes it.
 
 ## 0.11.0
 - The dashboard leads with what a lead reads first: the team reply rate, updates received, missed days and open
