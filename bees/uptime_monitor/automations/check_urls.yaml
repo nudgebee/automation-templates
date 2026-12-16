@@ -1,5 +1,5 @@
 # Probes every configured URL concurrently using read-only network tasks:
-# network.http (GET with status & keyword check), up to 2 confirmation retries on failure
+# network.http_check (GET with status & keyword check), up to 2 confirmation retries on failure
 # (3 total attempts), network.ssl for HTTPS certificate expiry, and network.dns + network.tcp
 # when an endpoint fails so the diagnosis shows exactly which layer broke. Also computes
 # deterministic rolling uptime percentages and incident transitions from plan_json.
@@ -144,7 +144,7 @@ definition:
         concurrency: 10
         tasks:
           - id: probe_1
-            type: network.http
+            type: network.http_check
             failure_policy: { action: continue }
             params:
               url: "{{ LoopItem.target.url }}"
@@ -164,7 +164,7 @@ definition:
             timeout: "10s"
 
           - id: probe_2
-            type: network.http
+            type: network.http_check
             depends_on: [retry_wait]
             if: "{{ Tasks.probe_1.status == 'COMPLETED' and Tasks.probe_1.output is defined and (not Tasks.probe_1.output.ok) and LoopItem.target.retries > 1 }}"
             failure_policy: { action: continue }
@@ -186,7 +186,7 @@ definition:
             timeout: "10s"
 
           - id: probe_3
-            type: network.http
+            type: network.http_check
             depends_on: [retry_wait_2]
             if: "{{ Tasks.probe_2.status == 'COMPLETED' and Tasks.probe_2.output is defined and (not Tasks.probe_2.output.ok) and LoopItem.target.retries >= 3 }}"
             failure_policy: { action: continue }

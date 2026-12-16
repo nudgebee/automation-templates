@@ -4,7 +4,7 @@ Monitors configured HTTP and HTTPS URLs every 5 minutes — like UptimeRobot or 
 
 ## What it checks
 
-1. **HTTP/HTTPS availability (`network.http`)**: GET probe with configurable timeout, expected status codes/ranges (default `200-299`), and optional response-body keyword matching.
+1. **HTTP/HTTPS availability (`network.http_check`)**: GET probe with configurable timeout, expected status codes/ranges (default `200-299`), and optional response-body keyword matching.
 2. **Confirmation retry**: Supports 1 to 3 configurable probe attempts per sweep (`retries`, default `2`), waiting 3 seconds between retries before declaring `DOWN` to avoid transient network blips.
 3. **Failure layer diagnostics (`network.dns`, `network.tcp`)**: On confirmed failures, checks DNS resolution and TCP port connectivity so findings tell you whether DNS, TCP, TLS, HTTP status, or keyword matching failed.
 4. **TLS/SSL expiry (`network.ssl`)**: Checks certificate validity and days remaining for every `https://` endpoint (warning at `ssl_expiry_warning_days`, critical at `<= 3` days or expired).
