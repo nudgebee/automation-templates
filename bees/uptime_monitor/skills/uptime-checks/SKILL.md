@@ -5,8 +5,8 @@ description: Rules for evaluating URL probe results, using deterministic rolling
 Follow these rules after running `check_urls` on a sweep or manual run.
 
 ## 1. Empty or invalid URLs
-- If `urls` is empty or whitespace-only, stop immediately without calling `check_urls` and answer with `verdict: "none"`, empty `checked`/`findings`/`metrics`, and explain in `summary` that no URLs are configured.
-- If `check_urls` returns entries in `invalid` alongside valid `results`, keep processing the valid `results` and record each invalid entry in `evidence` (do not invent a target for an unparseable URL). If `results` is empty and `invalid` is non-empty, answer with `verdict: "none"` and explain the invalid entries in `summary`.
+- If `urls` is empty or whitespace-only, stop immediately without calling `check_urls` and answer with `verdict: "none"`, empty `checked`/`skipped`/`findings`/`metrics`, and explain in `summary` that no URLs are configured.
+- If `check_urls` returns entries in `invalid` alongside valid `results`, keep processing the valid `results`, record each invalid entry in `skipped` (`{"target": <raw>, "check": "availability", "reason": <reason>}`) and in `evidence` (do not invent a target for an unparseable URL). If `results` is empty and `invalid` is non-empty, answer with `verdict: "none"` and explain the invalid entries in `summary`.
 
 ## 2. State Classification per Endpoint
 For each endpoint in `check_urls.results`:
@@ -14,16 +14,16 @@ For each endpoint in `check_urls.results`:
   - Severity: `critical` on check `availability`.
   - Title: `DOWN · <failure_stage summary>` (e.g. `DOWN · HTTP 503`, `DOWN · TCP connection refused`, `DOWN · DNS lookup failed`, `DOWN · request timeout`, `DOWN · keyword missing`).
   - Detail: markdown summary naming the URL, `status_code` (or transport error), `latency_ms`, `attempts`, `dns_ok`, `tcp_reachable`, and `error`.
-  - Set `next: "ticket"` on `availability` findings.
+  - Set `next: "ticket"` and a concise one-line `fix` on `availability` findings (e.g. `"Verify upstream service health, ingress/load balancer, and DNS/TCP reachability"`).
 - **DEGRADED**: `ok` is `true`, and either:
-  - `latency_warning_ms > 0` and `latency_ms > latency_warning_ms` (`latency` finding, severity `warning`), OR
-  - HTTPS certificate check failed (`ssl_valid === false` or `ssl_error != ""`) or `ssl_days_remaining !== null` and `ssl_days_remaining <= ssl_expiry_warning_days` (`ssl_expiry` finding: severity `critical` if expired / `!ssl_valid` / `ssl_days_remaining <= 3`, else `warning`; set `next: "ticket"` on `ssl_expiry` findings).
+  - `latency_warning_ms > 0` and `latency_ms > latency_warning_ms` (`latency` finding, severity `warning`, with a concise `fix` such as `"Investigate slow upstream response or backend bottlenecks"`), OR
+  - HTTPS certificate check failed (`ssl_valid === false` or `ssl_error != ""`) or `ssl_days_remaining !== null` and `ssl_days_remaining <= ssl_expiry_warning_days` (`ssl_expiry` finding: severity `critical` if expired / `!ssl_valid` / `ssl_days_remaining <= 3`, else `warning`; set `next: "ticket"` and `fix: "Renew and deploy a valid TLS certificate before expiry"` on `ssl_expiry` findings).
 - **UP**: `ok` is `true` and neither latency nor SSL thresholds are breached.
 
 Every endpoint that was probed gets all applicable checks listed in `checked`:
 - `availability`, `status` (always)
 - `latency` (whenever `ok` is `true` and `latency_warning_ms > 0`)
-- `ssl_expiry` (whenever `ssl_valid !== null`, i.e., `https://` URLs)
+- `ssl_expiry` (whenever `ssl_valid !== null`, i.e., `https://` URLs; if an HTTPS endpoint was unreachable and `ssl_valid === null`, record `{"target": <target>, "check": "ssl_expiry", "reason": "TLS check could not complete while endpoint is unreachable"}` in `skipped` instead of `checked`)
 
 Listing a check in `checked` with no finding clears any previous finding for `(target, check)` on the dashboard and triggers a `CLEARED` notification in `report_channel` when an endpoint recovers.
 

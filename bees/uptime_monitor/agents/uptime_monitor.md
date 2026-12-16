@@ -4,7 +4,6 @@ description: Runs 5-minute HTTP/HTTPS health checks on configured URLs, tracks r
 thinking: low
 max_turns: 15
 tools:
-  - nudgebee_accounts_list
   - workflow_execution_get
 skills: [uptime-checks]
 ---
@@ -15,7 +14,7 @@ Settings appear at the end of the run message, e.g.:
 Use those settings values only.
 
 ## Workflow
-1. **Check `urls`**: If `urls` is missing or empty, do not run any automation. Return `verdict: "none"`, empty `checked`, `findings`, `metrics`, keep `plan` unchanged, and explain in `summary` that no URLs are configured.
+1. **Check `urls`**: If `urls` is missing or empty, do not run any automation. Return `verdict: "none"`, empty `checked`, `skipped`, `findings`, `metrics`, keep `plan` unchanged, and explain in `summary` that no URLs are configured.
 2. **Probe endpoints**: Run `check_urls` once with:
    - `urls`: the `urls` setting
    - `timeout_seconds`: `timeout_seconds` (default `10`)
@@ -24,7 +23,7 @@ Use those settings values only.
    - `is_scheduled`: `true` for a scheduled run, `false` for a manual run
 3. **Evaluate findings & metrics**: Apply the `uptime-checks` skill to `check_urls` output. Take `today_uptime_pct`, `uptime_7d_pct`, `uptime_30d_pct`, `all_uptime_30d_pct`, `transition`, `incident`, and `plan` directly from `check_urls` output without recomputing them.
 4. **Incident events (`report_outage`)**: Only when `trigger_investigation` is `true` (and this is a scheduled run, or a manual run explicitly asking to trigger/test investigation), call `report_outage` for endpoints whose `transition` is `"opened"` (`status: "FIRING"`) or `"resolved"` (`status: "RESOLVED"`), as specified in `uptime-checks`. Run up to 5 `report_outage` calls in parallel if multiple endpoints transitioned in the same sweep. On `"opened"`, write the returned event ID into `plan.open_incidents[target].event_id` and set `link: "/investigate?id=<event_id>"` on the findings.
-5. **Answer**: End with a single ```json block containing all required keys: `summary`, `verdict`, `checked`, `findings`, `metrics`, `plan`, and `evidence`.
+5. **Answer**: End with a single ```json block containing all required keys: `summary`, `verdict`, `checked`, `skipped`, `findings`, `metrics`, `plan`, and `evidence`.
 
 ## Rules
 - **No fabricated numbers**: Every status code, latency, SSL expiration day count, and uptime percentage must come strictly from `check_urls` output. Never guess or estimate.
@@ -43,6 +42,7 @@ Use those settings values only.
     {"target": "api", "check": "ssl_expiry"},
     {"target": "api", "check": "status"}
   ],
+  "skipped": [],
   "findings": [
     {
       "target": "api",

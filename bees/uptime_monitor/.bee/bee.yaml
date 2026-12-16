@@ -7,6 +7,7 @@ author: { name: Nudgebee }
 
 install:
   account_types: [k8s, aws, gcp, azure]
+  scope: [account]
   max_accounts: 1
 
 settings:
@@ -38,7 +39,7 @@ settings:
   report_channel:
     type: channel
     title: Alert channel
-    description: Channel where outage, degradation, and recovery notifications are posted when endpoint state changes.
+    description: Channel where outage, degradation, and recovery notifications are posted when endpoint state changes. Nothing is posted when nothing changed, and runs by hand never post.
     required: false
   trigger_investigation:
     type: boolean
@@ -64,6 +65,15 @@ output:                                 # summary, headline, evidence and runs a
         target: { type: string }
         check: { type: string, enum: [availability, latency, ssl_expiry, status] }
       required: [target, check]
+  skipped:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string }
+        reason: { type: string }
+      required: [target, reason]
   findings:
     type: array
     items:
@@ -78,6 +88,7 @@ output:                                 # summary, headline, evidence and runs a
         unit: { enum: [milliseconds, days, percent, checks] }
         link: { type: string }
         next: { enum: [ticket] }
+        fix: { type: string }
       required: [target, check, severity, title]
   metrics:
     type: array
@@ -95,6 +106,7 @@ output:                                 # summary, headline, evidence and runs a
 
 findings:
   checked_field: checked
+  skipped_field: skipped
   findings_field: findings
   units: [percent, milliseconds, days, checks, incidents, endpoints]
   metrics_field: metrics
@@ -108,6 +120,9 @@ findings:
     checks_down: { kind: events, unit: checks }
     incidents_opened: { kind: events, unit: incidents }
     endpoints_down: { kind: gauge, unit: endpoints }
+  rules:
+    flapping: { kind: sum_over, metric: incidents_opened, window: 7d, warning: 3, critical_per_day: 3, title: "Endpoint flapping", next: ticket }
+    latency_regression: { kind: baseline, metric: response_time_ms, window: 28d, min_days: 7, change: 0.5, min: 200, title: "Response time slower than usual" }
   outcome:
     label: "Overall 30-day uptime (%)"
     metrics: [uptime_30d_pct]
@@ -121,6 +136,6 @@ memory:
 
 budget:
   # Uncached input + output per run; input read from the prompt cache does not count.
-  max_tokens_per_run: 100000
+  max_tokens_per_run: 50000
   max_runs_per_day: 310                 # 288 scheduled 5-minute sweeps/day + manual runs
   timeout: 5m
