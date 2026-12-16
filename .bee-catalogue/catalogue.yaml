@@ -15,8 +15,8 @@ bees:
     tags: [kubernetes, security, cve]
   - name: code_review
     source: ./bees/code_review
-    version: 0.2.3
-    checksum: f2ea6b905ccb72b8cbe06d24f45204716a8cb74b8bc0e03855a3f91d0491629d
+    version: 0.3.0
+    checksum: 3cd1b67670c48f45b7c843582c4b8646b8e0ac340087e507445e32ff859b92f7
     tags: [github, code-review]
   - name: recurring_issue_hunter
     source: ./bees/recurring_issue_hunter
@@ -25,9 +25,14 @@ bees:
     tags: [reliability, incidents, tickets]
   - name: log_error_fixer
     source: ./bees/log_error_fixer
-    version: 0.1.1
-    checksum: df6ee044e9c4f2542b904d9aab6a2427ee2f5287a348962235578007e814eb51
+    version: 0.1.2
+    checksum: d995499a565e0252e56b9da58b15834ed1034ee65b8d9b0f51544a61af8958a3
     tags: [logs, reliability, tickets]
+  - name: dependency_pr
+    source: ./bees/dependency_pr
+    version: 0.5.0
+    checksum: 9e1823771f455d0f6479cd03aca8fce70cef9f2579d6cbd47a2876e15305fab2
+    tags: [github, dependencies, code-review]
   - name: uptime_monitor
     source: ./bees/uptime_monitor
     version: 0.0.1
