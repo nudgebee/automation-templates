@@ -1,0 +1,5 @@
+name: "Previously down URL recovers with trigger_investigation true - resolves event via report_outage"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: all_up
+  runs: [check_urls, report_outage]

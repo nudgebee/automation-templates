@@ -1,0 +1,5 @@
+name: "All configured URLs return expected status within latency and SSL thresholds"
+trigger: fixtures/scheduled-run.json
+expect:
+  verdict: all_up
+  runs: [check_urls]

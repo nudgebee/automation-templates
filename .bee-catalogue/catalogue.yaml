@@ -28,3 +28,8 @@ bees:
     version: 0.1.1
     checksum: df6ee044e9c4f2542b904d9aab6a2427ee2f5287a348962235578007e814eb51
     tags: [logs, reliability, tickets]
+  - name: uptime_monitor
+    source: ./bees/uptime_monitor
+    version: 0.0.1
+    checksum: 74d8a2d5f1379df88c2f79d2407e29914c55704619d00758d07f7a188c94339a
+    tags: [monitoring, uptime, availability]

@@ -1,0 +1,126 @@
+schema: bee/v1
+name: uptime_monitor                      # canonical: snake_case, fixed forever
+display_name: Uptime Monitor
+version: 0.0.1
+description: Monitors your configured HTTP and HTTPS URLs every 5 minutes — checking status codes, response latency, optional response keywords, and TLS certificate expiration, with confirmation retries and DNS/TCP failure diagnostics. Sends state-change notifications when an endpoint goes down, degrades, or recovers, tracks rolling today/7d/30d uptime and response times on the dashboard, and optionally opens and auto-resolves Nudgebee Events for AI root-cause investigation.
+author: { name: Nudgebee }
+
+install:
+  account_types: [k8s, aws, gcp, azure]
+  max_accounts: 1
+
+settings:
+  urls:
+    type: string
+    title: URLs to monitor
+    description: "Comma-separated endpoints to check. Each entry can be a plain URL or `name=url|expected_status|keyword` (expected_status defaults to 200-299, keyword is optional). Example: api=https://api.acme.com/health|200|ok,web=https://acme.com"
+    required: true
+  timeout_seconds:
+    type: number
+    title: Request timeout (seconds)
+    description: HTTP timeout per probe attempt in seconds (1 to 30).
+    default: 10
+  retries:
+    type: number
+    title: Probe attempts per check
+    description: Total attempts before confirming an endpoint is down (1 to 3). Each retry waits 3 seconds after a failed probe.
+    default: 2
+  latency_warning_ms:
+    type: number
+    title: Latency warning threshold (ms)
+    description: Response time in milliseconds above which a reachable endpoint is flagged as degraded. Set to 0 to disable latency warnings.
+    default: 2000
+  ssl_expiry_warning_days:
+    type: number
+    title: SSL expiry warning (days)
+    description: Flag an HTTPS certificate as warning when it expires within this many days, and critical at 3 days or less (or when invalid/expired).
+    default: 14
+  report_channel:
+    type: channel
+    title: Alert channel
+    description: Channel where outage, degradation, and recovery notifications are posted when endpoint state changes.
+    required: false
+  trigger_investigation:
+    type: boolean
+    title: Trigger AI investigation on outage
+    description: When enabled, opens a Nudgebee Event with AI Investigation on UP to DOWN transitions and resolves it automatically when the URL recovers.
+    default: false
+  investigation_priority:
+    type: string
+    title: Investigation event priority
+    description: Priority assigned to outage events when AI investigation is enabled (HIGH or MEDIUM).
+    default: "HIGH"
+
+report:
+  channel: report_channel
+
+output:                                 # summary, headline, evidence and runs are built in
+  verdict: { enum: [all_up, degraded, outage, none] }
+  checked:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [availability, latency, ssl_expiry, status] }
+      required: [target, check]
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        check: { type: string, enum: [availability, latency, ssl_expiry, status] }
+        severity: { enum: [info, warning, critical] }
+        title: { type: string }
+        detail: { type: string }
+        value: { type: number }
+        unit: { enum: [milliseconds, days, percent, checks] }
+        link: { type: string }
+        next: { enum: [ticket] }
+      required: [target, check, severity, title]
+  metrics:
+    type: array
+    items:
+      type: object
+      properties:
+        target: { type: string }
+        metric:
+          type: string
+          enum: [check_up_pct, uptime_30d_pct, response_time_ms, ssl_days_remaining, checks_total, checks_up, checks_down, incidents_opened, endpoints_down]
+        value: { type: number }
+      required: [target, metric, value]
+  plan:
+    type: object
+
+findings:
+  checked_field: checked
+  findings_field: findings
+  units: [percent, milliseconds, days, checks, incidents, endpoints]
+  metrics_field: metrics
+  metrics:
+    check_up_pct: { kind: gauge, unit: percent }
+    uptime_30d_pct: { kind: gauge, unit: percent }
+    response_time_ms: { kind: gauge, unit: milliseconds }
+    ssl_days_remaining: { kind: gauge, unit: days }
+    checks_total: { kind: events, unit: checks }
+    checks_up: { kind: events, unit: checks }
+    checks_down: { kind: events, unit: checks }
+    incidents_opened: { kind: events, unit: incidents }
+    endpoints_down: { kind: gauge, unit: endpoints }
+  outcome:
+    label: "Overall 30-day uptime (%)"
+    metrics: [uptime_30d_pct]
+    target: all
+    period: week
+    direction: up
+
+memory:
+  plan_field: plan
+  plan_from: schedule
+
+budget:
+  # Uncached input + output per run; input read from the prompt cache does not count.
+  max_tokens_per_run: 100000
+  max_runs_per_day: 310                 # 288 scheduled 5-minute sweeps/day + manual runs
+  timeout: 5m

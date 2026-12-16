@@ -1,0 +1,199 @@
+title: Uptime monitor
+description: Live endpoint status, 30-day rolling uptime, response latency, outage incidents, failed checks, and SSL certificate health across monitored URLs. Installed with the task agent.
+definition:
+  time_from: now-30d
+  variables:
+    - { name: endpoint, label: Endpoint, type: nudgebee, table: bee_findings_v2, column: target, multi: true }
+  panels:
+    - id: 1
+      title: Overall 30d uptime (%)
+      description: Rolling 30-day availability percentage across all monitored endpoints from the latest check.
+      type: stat
+      datasource: nudgebee
+      unit: "%"
+      grid_pos: { x: 0, y: 0, w: 3, h: 4 }
+      options:
+        thresholds: [{ value: 99, op: lt, color: red }, { value: 99.9, op: lt, color: amber }, { value: 99.9, op: gte, color: green }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_levels_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: last_value }]
+            where: { _and: [ { _binary: { metric: { _eq: uptime_30d_pct } } }, { _binary: { target: { _eq: all } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 2
+      title: Endpoints down now
+      description: Number of monitored endpoints currently failing health checks as of the latest sweep.
+      type: stat
+      datasource: nudgebee
+      grid_pos: { x: 3, y: 0, w: 3, h: 4 }
+      options:
+        thresholds: [{ value: 1, op: gte, color: red }, { value: 0, op: lte, color: green }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_levels_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: last_value }]
+            where: { _and: [ { _binary: { metric: { _eq: endpoints_down } } }, { _binary: { target: { _eq: all } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 3
+      title: Avg response time (ms)
+      description: Average HTTP response latency across selected endpoints on the latest day.
+      type: stat
+      datasource: nudgebee
+      unit: ms
+      grid_pos: { x: 6, y: 0, w: 3, h: 4 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_levels_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: avg_value }]
+            where: { _and: [ { _binary: { metric: { _eq: response_time_ms } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 4
+      title: Outage incidents
+      description: Distinct UP to DOWN outage transitions opened in the selected time range.
+      type: stat
+      datasource: nudgebee
+      grid_pos: { x: 9, y: 0, w: 3, h: 4 }
+      options:
+        thresholds: [{ value: 1, op: gte, color: amber }]
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_amounts_v2
+            columns: [{ name: sum_amount }]
+            where: { _and: [ { _binary: { metric: { _eq: incidents_opened } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            limit: 1
+    - id: 5
+      title: Endpoint status
+      description: Daily status snapshot per endpoint (latest check on top) — HTTP code, response time, rolling today/7d/30d uptime, SSL expiry, and event link.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 4, w: 12, h: 8 }
+      options:
+        empty_state: { title: No checks recorded yet, description: Endpoints appear here after the first scheduled 5-minute check or manual run. }
+        columns:
+          - { name: target, title: Endpoint }
+          - { name: title, title: Status }
+          - { name: detail, title: Summary, format: markdown }
+          - { name: link, title: Event }
+          - { name: last_checked_at, title: Last checked }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: target }, { name: title }, { name: detail }, { name: link }, { name: last_checked_at }, { name: day }]
+            where: { _and: [ { _binary: { check: { _eq: status } } }, { _binary: { result: { _eq: finding } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            order_by: [{ column: last_checked_at, order: desc }, { column: target, order: asc }]
+            limit: 200
+    - id: 6
+      title: Active outages and alerts
+      description: Availability outages, high-latency warnings, and expiring SSL certificates per day, newest first.
+      type: table
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 12, w: 12, h: 8 }
+      options:
+        empty_state: { title: All endpoints healthy, description: No outages, latency warnings, or SSL expiry alerts in the selected range., tone: ok }
+        columns:
+          - { name: day, title: Day, format: date }
+          - { name: severity, title: Severity }
+          - { name: target, title: Endpoint }
+          - { name: check, title: Check }
+          - { name: title, title: Issue }
+          - { name: detail, title: Diagnostics, format: markdown }
+          - { name: link, title: Investigation }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_findings_v2
+            columns: [{ name: day }, { name: severity }, { name: target }, { name: check }, { name: title }, { name: detail }, { name: link }]
+            where: { _and: [ { _binary: { check: { _in: [availability, latency, ssl_expiry] } } }, { _binary: { result: { _eq: finding } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            order_by: [{ column: day, order: desc }, { column: target, order: asc }]
+            limit: 200
+    - id: 7
+      title: Daily uptime % by endpoint
+      description: Average daily availability percentage (0-100%) per endpoint across 5-minute sweeps.
+      type: timeseries
+      datasource: nudgebee
+      unit: "%"
+      grid_pos: { x: 0, y: 20, w: 6, h: 8 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_levels_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: target }, { name: avg_value }]
+            where: { _and: [ { _binary: { metric: { _eq: check_up_pct } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 8
+      title: Response time (ms) by endpoint
+      description: Daily average HTTP response latency in milliseconds per endpoint.
+      type: timeseries
+      datasource: nudgebee
+      unit: ms
+      grid_pos: { x: 6, y: 20, w: 6, h: 8 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_levels_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: target }, { name: avg_value }]
+            where: { _and: [ { _binary: { metric: { _eq: response_time_ms } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 9
+      title: Failed checks per day, by endpoint
+      description: Total failed 5-minute probe sweeps per day per endpoint.
+      type: bar
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 28, w: 6, h: 7 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_amounts_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: target }, { name: sum_amount }]
+            where: { _and: [ { _binary: { metric: { _eq: checks_down } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 10
+      title: Outages per day, by endpoint
+      description: New UP to DOWN outage episodes opened per day per endpoint.
+      type: bar
+      datasource: nudgebee
+      grid_pos: { x: 6, y: 28, w: 6, h: 7 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_amounts_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: target }, { name: sum_amount }]
+            where: { _and: [ { _binary: { metric: { _eq: incidents_opened } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500
+    - id: 11
+      title: SSL certificate days remaining
+      description: Days until TLS certificate expiration for monitored HTTPS endpoints.
+      type: timeseries
+      datasource: nudgebee
+      grid_pos: { x: 0, y: 35, w: 12, h: 7 }
+      targets:
+        - ref_id: A
+          time_column: day
+          query:
+            table: bee_metric_levels_v2
+            columns: [{ name: day, expr: date_unit, args: [day] }, { name: target }, { name: last_value }]
+            where: { _and: [ { _binary: { metric: { _eq: ssl_days_remaining } } }, { _binary: { target: { _eq: "$endpoint" } } } ] }
+            order_by: [{ column: day, order: desc }]
+            limit: 500

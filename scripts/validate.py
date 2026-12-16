@@ -72,7 +72,7 @@ TASK_TYPES = {
     "observability.logs", "observability.log_groups", "observability.metrics",
     "observability.traces",
     # network diagnostics
-    "network.dns", "network.ntp", "network.ping", "network.ssl", "network.tcp",
+    "network.dns", "network.http", "network.ntp", "network.ping", "network.ssl", "network.tcp",
     "network.traceroute", "network.whois",
     # ai / llm
     "llm.a2a_call", "llm.classify", "llm.event_investigate", "llm.investigate",
