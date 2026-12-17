@@ -10,20 +10,38 @@ still open:
    likely to be wrong, follows them to the check that should guard them, and checks each suspect on its own.
 3. Reads what came back against the default branch. A flaw is listed only when it can say who could use it, with what
    input, which check is missing, and what they reach.
-4. Lists each on its page with its severity, the place in the code and the fix. **Create ticket** opens the ticket.
-5. Reads an open flaw's code again when its file changes, and closes it once the fix is in.
+4. Lists each on its page with its severity, the place in the code and the fix, and opens a ticket for it if you chose a
+   ticket project. Without one, **Create ticket** on the page opens it.
+5. Reads an open flaw's code again when its file changes, closes it once the fix is in, and says so on the ticket it opened.
 
-It only reads: nothing is posted on GitHub, and no pull request is opened.
+It changes no code: it opens no pull request and posts nothing on the ones it reads.
 
 ## Before installing
+- It is installed on **one environment**, not on an account. The GitHub integration, the tracker and the model it uses must
+  be ones that environment has.
 - Link a GitHub integration that covers the repositories. It needs write access, because the code review step doesn't run
   without it, though this task agent writes nothing. Set GitHub to off
   in the task agent's access, so that no write can even be asked for.
-- Choose who can see the account you install it on: **its findings describe holes that are still open**,
-  and so do its runs and their conversations. There is no
-  report channel for the same reason. A ticket made from a finding is as visible as the project it goes to, so don't
-  send one to a public repository.
+- Choose who can see that environment: **its findings describe holes that are still open**, and so do its runs and their
+  conversations. Use a private ticket project and a private Slack channel for the same reason. It opens no tickets in a
+  public GitHub repository.
 - `max_reviews` is the cost control. A review's tokens come on top of the run's own budget.
+
+## Tickets and Slack
+All of it is off until you choose it.
+
+| You want | Set |
+|---|---|
+| A ticket for every new flaw | Tracker and **Ticket project**, and `open_ticket` on **Auto** |
+| To approve each ticket in Slack | The same, with `open_ticket` on **Ask** and an approval channel: the message has Approve and Reject |
+| A Slack message when flaws appear or are fixed | **Report channel** |
+| To open tickets yourself | Nothing: use **Create ticket** on the flaw |
+
+- **Open tickets from** sets the lowest level that gets one, High by default. At most 5 are opened a run.
+- The approval message says how many tickets wait, not what they say; the Approvals page shows that. An approval expires (after
+  4 hours unless your server says otherwise), and each flaw is asked for once. Missed it? Use **Create ticket**.
+- A ticket you approved gets no comment when the flaw is fixed, because the task agent isn't told its number. One opened on
+  Auto does.
 
 ## Your own rules
 Put them in `.nudgebee/review/security.md` on the default branch: where your permission checks live, what counts as a

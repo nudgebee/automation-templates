@@ -1,13 +1,14 @@
 schema: bee/v1
 name: code_security_hunter               # canonical: snake_case, fixed forever
 display_name: Code Security Hunter
-version: 0.2.0
-description: Reads the pull requests merged into your repositories the way a security reviewer would, riskiest first, and lists the flaws that hold up - who could do what, where in the code, and how to fix it - ready to become a ticket. It checks each open flaw again and closes it once the code is fixed. It only reads, and posts nothing on GitHub.
+version: 0.3.0
+description: Reads the pull requests merged into your repositories the way a security reviewer would, riskiest first, and lists the flaws that hold up - who could do what, where in the code, and how to fix it - and opens a ticket for each if you give it a tracker. It checks each open flaw again and closes it once the code is fixed. It changes no code and never posts on the pull requests it reads.
 author: { name: Nudgebee }
 
 install:
-  account_types: [k8s]
-  # It works on GitHub repositories, not on its account: two accounts would both review every change.
+  # It works on GitHub repositories, not on a cluster or a cloud account: it is installed on an environment only.
+  scope: [environment]
+  # Counts environments here: two of them would both review every change.
   max_accounts: 1
 
 integrations:
@@ -17,6 +18,11 @@ integrations:
     access: write
     required: true
     why: Reads the merged pull requests and the code; the code agent checks the repository out through it. This task agent writes nothing there, but the code review step only runs with write access.
+  - id: tracker
+    types: [github, gitlab, jira]
+    access: write
+    required: false
+    why: Opens a ticket for each new flaw, and comments on it once the fix is in the code. Without it, flaws are only listed on this page, and a person opens tickets from there.
 
 settings:
   repos:
@@ -34,6 +40,24 @@ settings:
     title: Model that looks for flaws
     description: One of your configured models to look for flaws with, for example a stronger one than the default. Leave empty for the default model.
     default: ""
+  tracker_project:
+    type: string
+    title: Ticket project
+    description: "Where tickets for new flaws go: owner/name for GitHub or GitLab, or a Jira project key. Choose a private one: a ticket describes a hole that is still open. Leave empty to open no tickets."
+    default: ""
+  ticket_level:
+    type: string
+    title: Open tickets from
+    description: "The lowest level that gets a ticket: Critical, High or Medium."
+    default: "High"
+  report_channel:
+    type: channel
+    title: Report channel
+    description: Where a sweep posts what changed (new, worse and fixed flaws, each with its title, place and fix). Choose a private channel, as these holes are still open. Nothing is posted when nothing changed, and runs by hand never post.
+    required: false
+
+report:
+  channel: report_channel
 
 output:                                  # summary, evidence and runs are built in
   verdict: { enum: [found, clean, nothing_new, full, partial, no_scope] }
@@ -120,8 +144,6 @@ memory:
   plan_field: plan
   # A run by hand reviews changes too, so its plan counts. The platform refuses a plan written from an older one.
   plan_from: any
-
-# No report channel: findings describe holes that are still open, and the change digest would post them.
 
 budget:
   # The task agent's own tokens. A review's tokens are not counted here, so max_reviews is what limits them.
