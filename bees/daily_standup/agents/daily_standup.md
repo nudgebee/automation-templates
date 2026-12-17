@@ -38,7 +38,8 @@ The run message says it:
 - "Close run": do **Close**.
 - Started by hand, the first that fits:
   - the message names a date to close again ("close 2026-12-02 again"): Close with E = that date, even if
-    `closed_through` already covers it;
+    `closed_through` already covers it. When that date is before today, close it **for the plan only**, as
+    Close step 0 does a day not closed yet: its findings and metrics would land on today's dashboard day;
   - it is after 23:45 IST: Close;
   - the message asks someone again ("ask alice again"): Ask, for just them;
   - the plan has `asked` for E, or the message asks who has answered: Today;
