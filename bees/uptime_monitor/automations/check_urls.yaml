@@ -8,10 +8,14 @@ summary: Probe all configured HTTP/HTTPS URLs, TCP ports, and DNS records for he
 slug: uptime_monitor__check_urls
 name: "Check configured endpoints"
 description: "Parses the configured multiline/comma-separated endpoint list (supporting # comments, HTTP/HTTPS with per-URL options, tcp://host:port, and dns://domain) and runs concurrent health probes with up to 3 total attempts, HTTPS certificate expiry checks, DNS/TCP failure diagnostics, and deterministic rolling uptime updates."
-version: 1.1.0
+version: 1.2.0
 mode:
   prod: auto
   non_prod: auto
+# Its network steps reach only the targets in the urls setting; any other
+# target (one the agent names, or a redirect to another host) is not checked.
+egress:
+  from_settings: [urls]
 definition:
   version: "v1"
   inputs:
@@ -400,6 +404,9 @@ definition:
               expression: |
                 (function () {
                   var t = data.target;
+                  // A step refused as outside this task agent's list of targets is not a failure of the target: it is not checked.
+                  var refused = [data.http_err, data.tcp_err, data.dns_err].map(String).filter(function (e) { return e.indexOf("egress_refused:") === 0; })[0];
+                  if (refused) return { ok: false, not_checked: true, status_code: 0, latency_ms: 0, keyword_matched: false, error: refused, dns_answer: null, dns_ok: null, tcp_reachable: null };
                   if (t.probe_type === "http") {
                     if (data.http_st === "COMPLETED" && data.http && typeof data.http.ok === "boolean") {
                       return {
@@ -462,7 +469,7 @@ definition:
           - id: retry_wait
             type: core.wait
             depends_on: [eval_1]
-            if: "{{ Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
+            if: "{{ Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (not Tasks.eval_1.output.data.not_checked) and LoopItem.target.retries > 1 }}"
             params:
               duration: "3s"
             timeout: "10s"
@@ -470,7 +477,7 @@ definition:
           - id: http_2
             type: network.http_check
             depends_on: [retry_wait]
-            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
+            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (not Tasks.eval_1.output.data.not_checked) and LoopItem.target.retries > 1 }}"
             failure_policy: { action: continue }
             params:
               url: "{{ LoopItem.target.url }}"
@@ -485,7 +492,7 @@ definition:
           - id: tcp_2
             type: network.tcp
             depends_on: [retry_wait]
-            if: "{{ LoopItem.target.probe_type == 'tcp' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
+            if: "{{ LoopItem.target.probe_type == 'tcp' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (not Tasks.eval_1.output.data.not_checked) and LoopItem.target.retries > 1 }}"
             failure_policy: { action: continue }
             params:
               host: "{{ LoopItem.target.host }}"
@@ -496,7 +503,7 @@ definition:
           - id: dns_2
             type: network.dns
             depends_on: [retry_wait]
-            if: "{{ LoopItem.target.probe_type == 'dns' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
+            if: "{{ LoopItem.target.probe_type == 'dns' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (not Tasks.eval_1.output.data.not_checked) and LoopItem.target.retries > 1 }}"
             failure_policy: { action: continue }
             params:
               domain: "{{ LoopItem.target.host }}"
@@ -506,7 +513,7 @@ definition:
           - id: eval_2
             type: data.transform
             depends_on: [http_2, tcp_2, dns_2]
-            if: "{{ Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and LoopItem.target.retries > 1 }}"
+            if: "{{ Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (not Tasks.eval_1.output.data.not_checked) and LoopItem.target.retries > 1 }}"
             failure_policy: { action: continue }
             params:
               scriptType: javascript
@@ -521,6 +528,9 @@ definition:
                 "dns_st": "{{ Tasks.dns_2.status | default('SKIPPED') }}",
                 "dns_err": {{ Tasks.dns_2.error | default("") | to_json }},
                 "dns": {% if Tasks.dns_2.output is defined %}{{ Tasks.dns_2.output | to_json }}{% else %}null{% endif %}}
+                // A step refused as outside this task agent's list of targets is not a failure of the target: it is not checked.
+                var refused = [data.http_err, data.tcp_err, data.dns_err].map(String).filter(function (e) { return e.indexOf("egress_refused:") === 0; })[0];
+                if (refused) return { ok: false, not_checked: true, status_code: 0, latency_ms: 0, keyword_matched: false, error: refused, dns_answer: null, dns_ok: null, tcp_reachable: null };
               expression: |
                 (function () {
                   var t = data.target;
@@ -586,7 +596,7 @@ definition:
           - id: retry_wait_2
             type: core.wait
             depends_on: [eval_2]
-            if: "{{ Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
+            if: "{{ Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and (not Tasks.eval_2.output.data.not_checked) and LoopItem.target.retries >= 3 }}"
             params:
               duration: "3s"
             timeout: "10s"
@@ -594,7 +604,7 @@ definition:
           - id: http_3
             type: network.http_check
             depends_on: [retry_wait_2]
-            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
+            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and (not Tasks.eval_2.output.data.not_checked) and LoopItem.target.retries >= 3 }}"
             failure_policy: { action: continue }
             params:
               url: "{{ LoopItem.target.url }}"
@@ -609,7 +619,7 @@ definition:
           - id: tcp_3
             type: network.tcp
             depends_on: [retry_wait_2]
-            if: "{{ LoopItem.target.probe_type == 'tcp' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
+            if: "{{ LoopItem.target.probe_type == 'tcp' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and (not Tasks.eval_2.output.data.not_checked) and LoopItem.target.retries >= 3 }}"
             failure_policy: { action: continue }
             params:
               host: "{{ LoopItem.target.host }}"
@@ -620,7 +630,7 @@ definition:
           - id: dns_3
             type: network.dns
             depends_on: [retry_wait_2]
-            if: "{{ LoopItem.target.probe_type == 'dns' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
+            if: "{{ LoopItem.target.probe_type == 'dns' and Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and (not Tasks.eval_2.output.data.not_checked) and LoopItem.target.retries >= 3 }}"
             failure_policy: { action: continue }
             params:
               domain: "{{ LoopItem.target.host }}"
@@ -630,7 +640,7 @@ definition:
           - id: eval_3
             type: data.transform
             depends_on: [http_3, tcp_3, dns_3]
-            if: "{{ Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and LoopItem.target.retries >= 3 }}"
+            if: "{{ Tasks.eval_2.status == 'COMPLETED' and (not Tasks.eval_2.output.data.ok) and (not Tasks.eval_2.output.data.not_checked) and LoopItem.target.retries >= 3 }}"
             failure_policy: { action: continue }
             params:
               scriptType: javascript
@@ -642,6 +652,9 @@ definition:
                 "tcp_st": "{{ Tasks.tcp_3.status | default('SKIPPED') }}",
                 "tcp_err": {{ Tasks.tcp_3.error | default("") | to_json }},
                 "tcp": {% if Tasks.tcp_3.output is defined %}{{ Tasks.tcp_3.output | to_json }}{% else %}null{% endif %},
+                // A step refused as outside this task agent's list of targets is not a failure of the target: it is not checked.
+                var refused = [data.http_err, data.tcp_err, data.dns_err].map(String).filter(function (e) { return e.indexOf("egress_refused:") === 0; })[0];
+                if (refused) return { ok: false, not_checked: true, status_code: 0, latency_ms: 0, keyword_matched: false, error: refused, dns_answer: null, dns_ok: null, tcp_reachable: null };
                 "dns_st": "{{ Tasks.dns_3.status | default('SKIPPED') }}",
                 "dns_err": {{ Tasks.dns_3.error | default("") | to_json }},
                 "dns": {% if Tasks.dns_3.output is defined %}{{ Tasks.dns_3.output | to_json }}{% else %}null{% endif %}}
@@ -709,8 +722,8 @@ definition:
           # ---- SSL & Failure Diagnostics ----
           - id: ssl_check
             type: network.ssl
-            depends_on: [http_1]
-            if: "{{ LoopItem.target.scheme == 'https' }}"
+            depends_on: [http_1, eval_1]
+            if: "{{ LoopItem.target.scheme == 'https' and not (Tasks.eval_1.status == 'COMPLETED' and Tasks.eval_1.output.data.not_checked) }}"
             failure_policy: { action: continue }
             params:
               host: "{{ LoopItem.target.host }}"
@@ -720,7 +733,7 @@ definition:
           - id: dns_diag
             type: network.dns
             depends_on: [eval_1, eval_2, eval_3]
-            if: "{{ LoopItem.target.probe_type != 'dns' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (Tasks.eval_2.status != 'COMPLETED' or not Tasks.eval_2.output.data.ok) and (Tasks.eval_3.status != 'COMPLETED' or not Tasks.eval_3.output.data.ok) }}"
+            if: "{{ LoopItem.target.probe_type != 'dns' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (not Tasks.eval_1.output.data.not_checked) and (Tasks.eval_2.status != 'COMPLETED' or not Tasks.eval_2.output.data.ok) and (Tasks.eval_3.status != 'COMPLETED' or not Tasks.eval_3.output.data.ok) }}"
             failure_policy: { action: continue }
             params:
               domain: "{{ LoopItem.target.host }}"
@@ -730,7 +743,7 @@ definition:
           - id: tcp_diag
             type: network.tcp
             depends_on: [eval_1, eval_2, eval_3]
-            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (Tasks.eval_2.status != 'COMPLETED' or not Tasks.eval_2.output.data.ok) and (Tasks.eval_3.status != 'COMPLETED' or not Tasks.eval_3.output.data.ok) }}"
+            if: "{{ LoopItem.target.probe_type == 'http' and Tasks.eval_1.status == 'COMPLETED' and (not Tasks.eval_1.output.data.ok) and (not Tasks.eval_1.output.data.not_checked) and (Tasks.eval_2.status != 'COMPLETED' or not Tasks.eval_2.output.data.ok) and (Tasks.eval_3.status != 'COMPLETED' or not Tasks.eval_3.output.data.ok) }}"
             failure_policy: { action: continue }
             params:
               host: "{{ LoopItem.target.host }}"
@@ -800,7 +813,7 @@ definition:
                         }
                       }
                       if (!sslValid) sslError = "certificate expired or not yet valid";
-                    } else if (data.ssl_st === "FAILED") {
+                    } else if (data.ssl_st === "FAILED" && String(data.ssl_err || "").indexOf("egress_refused:") !== 0) {
                       sslValid = false;
                       sslError = String(data.ssl_err || "TLS handshake failed").slice(0, 200);
                     }
@@ -817,8 +830,9 @@ definition:
                     }
                   }
 
-                  var stage = "none";
-                  if (!ok) {
+                  var notChecked = Boolean(active && active.not_checked);
+                  var stage = notChecked ? "not_checked" : "none";
+                  if (!ok && !notChecked) {
                     var lowErr = errMsg.toLowerCase();
                     if (t.probe_type === "dns") {
                       stage = dnsOk === true ? "dns_match" : "dns";
@@ -848,6 +862,7 @@ definition:
                     dns_answer: dnsAnswer,
                     latency_warning_ms: t.latency_warning_ms,
                     ok: ok,
+                    not_checked: notChecked,
                     status_code: statusCode,
                     latency_ms: latencyMs,
                     attempts: attempts,
@@ -905,7 +920,7 @@ definition:
             var dayMs = Date.parse(day + "T00:00:00Z");
             var compactTs = checkedAt.replace(/[-:]/g, "");
 
-            var results = [], up = 0, down = 0, latSum = 0, latCount = 0;
+            var results = [], up = 0, down = 0, notChecked = 0, latSum = 0, latCount = 0;
             var rows = Array.isArray(data.rows) ? data.rows : [];
             var nextEndpoints = {}, nextIncidents = {};
             var allUp30 = 0, allTotal30 = 0;
@@ -919,6 +934,20 @@ definition:
                 r = item.result;
               }
               if (!r || !r.target) continue;
+
+              // Not on this task agent's list: no outcome for the target. Its
+              // history, state and any open incident stay as they were.
+              if (r.not_checked) {
+                notChecked++;
+                if (isScheduled) {
+                  if (plan.endpoints[r.target]) nextEndpoints[r.target] = plan.endpoints[r.target];
+                  if (plan.open_incidents[r.target]) nextIncidents[r.target] = plan.open_incidents[r.target];
+                }
+                r.transition = "not_checked";
+                r.incident = plan.open_incidents[r.target] || null;
+                results.push(r);
+                continue;
+              }
 
               if (r.ok) up++; else down++;
               if (r.probe_type === "http" && Number(r.status_code) > 0) {
@@ -1017,6 +1046,7 @@ definition:
               total: results.length,
               up: up,
               down: down,
+              not_checked: notChecked,
               avg_latency_ms: latCount > 0 ? Math.round(latSum / latCount) : 0,
               all_uptime_30d_pct: allUptime30d,
               results: results,

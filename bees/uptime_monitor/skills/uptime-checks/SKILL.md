@@ -10,7 +10,10 @@ Follow these rules after running `check_urls` on a sweep or manual run.
 
 ## 2. State Classification per Endpoint
 For each endpoint in `check_urls.results`:
-- **DOWN**: `ok` is `false`.
+- **NOT CHECKED**: `not_checked` is `true` (`failure_stage == "not_checked"`). The platform refused the probe because the target is not in this task agent's `urls` setting (for example a target named only in the run's input, or a redirect to another host). It says nothing about the endpoint's health.
+  - Emit no `availability` finding, no event and no investigation for it, and do not count it as DOWN.
+  - Record it in `skipped` (`{"target": <target>, "check": "availability", "reason": "not in this task agent's urls setting; add it there to monitor it"}`) and in `evidence`.
+- **DOWN**: `ok` is `false` and `not_checked` is not `true`.
   - Severity: `critical` on check `availability`.
   - Title: `DOWN · <failure_stage summary>` (e.g. `DOWN · HTTP 503`, `DOWN · TCP connection refused`, `DOWN · DNS lookup failed`, `DOWN · DNS record mismatch`, `DOWN · request timeout`, `DOWN · keyword missing`).
   - Detail: markdown summary naming the target URL/endpoint, `probe_type`, `status_code` (for HTTP) or `dns_record_type` / `dns_answer` (for DNS) or `port` (for TCP), `latency_ms` (for HTTP), `attempts`, `dns_ok`, `tcp_reachable`, and `error`.
@@ -75,7 +78,7 @@ For every probed endpoint, emit one `status` finding (`severity: "info"`) so the
 Note: Because `status` stays at `severity: "info"`, the platform's change digest does NOT alert on routine latency jitter or steady state — it alerts on `availability`, `latency`, and `ssl_expiry` transitions (`NEW`, `WORSE`, `CLEARED`).
 
 ## 5. Investigation Lifecycle (`report_outage`)
-Use `transition` and `incident` returned by `check_urls` (`opened`, `ongoing`, `resolved`, `up`). Trigger Nudgebee Events only when `trigger_investigation` is `true` (and on scheduled runs, or manual runs that explicitly ask to trigger/test investigation). On environment-scoped installs where `report_outage` is omitted (`account_only: true`), skip calling `report_outage` and continue emitting `incidents_opened`, findings, metrics, and Slack change digests as normal:
+Use `transition` and `incident` returned by `check_urls` (`opened`, `ongoing`, `resolved`, `up`, `not_checked`). A `not_checked` transition never opens, updates or resolves an event: the endpoint's state and any open incident stay as they were. Trigger Nudgebee Events only when `trigger_investigation` is `true` (and on scheduled runs, or manual runs that explicitly ask to trigger/test investigation). On environment-scoped installs where `report_outage` is omitted (`account_only: true`), skip calling `report_outage` and continue emitting `incidents_opened`, findings, metrics, and Slack change digests as normal:
 
 1. **`transition == "opened"`** (`UP → DOWN`):
    - Emit `incidents_opened` metric = `1` for `target`.
@@ -132,7 +135,7 @@ And for `target: "all"`:
 - `endpoints_down`: `check_urls.down`
 
 ## 7. Overall Run Verdict
-- `"none"`: `urls` was empty or no valid URLs could be probed.
-- `"outage"`: one or more endpoints are `DOWN` (`ok == false`) or have an invalid/expired SSL certificate (`ssl_valid === false` or `ssl_days_remaining <= 3`).
+- `"none"`: `urls` was empty, no valid URLs could be probed, or every result is NOT CHECKED.
+- `"outage"`: one or more endpoints are `DOWN` (`ok == false` and not `not_checked`) or have an invalid/expired SSL certificate (`ssl_valid === false` or `ssl_days_remaining <= 3`).
 - `"degraded"`: no endpoint is `DOWN`, and at least one has a `latency` or `ssl_expiry` warning.
 - `"all_up"`: every configured endpoint is `UP` with no warnings.
