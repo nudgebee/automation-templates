@@ -84,7 +84,25 @@ stored update reads them back. Updates stored before 0.9.0 keep the escaped text
 - A failed edit shows only in the person's entry (`edit: FAILED`) and the step in the run view: the run itself
   still reads as completed.
 - Attendance has one row per person for each close, latest on top, not one per month.
+- A close reads a day's answers in one tool call, which holds up to about 50 people at typical answer lengths. A
+  larger team's close fails instead of recording part of the team.
 - The Person picker lists every name in the account's task agent findings until the platform release with scoped dashboard variables is installed; after that, an install or update of this bee lists only its own people.
+
+## 0.13.0
+- The close reads each day's answers whole. It used to read the run's full record, which for a team of more than
+  about a dozen people is larger than what an agent can read at once, so the last people's answers could be cut
+  without a clear sign; a close then either failed or recorded plans nobody gave. It now asks for only the
+  answers (`view` `result`, without the `update` field the platform copies itself), and the Today view for only
+  the steps (`view` `tasks`). A read that fails is a failure: nobody is recorded from it, and a person with no
+  entry in a finished run is left out of that day and named in the summary.
+- A day whose close failed is caught up by the next close, oldest first and at most 3 days: the plan (latest
+  plans, last replies, blockers, out of office, attendance) is updated from it. Its dashboard rows are not
+  recorded, because the dashboard keeps one day per run; the summary says so.
+- The morning question quotes the person's plan only when they gave it on the previous working day. The plan
+  keeps each plan with its date (`last_plan` `{text, date}`); a plan kept by an older version has no date and
+  isn't quoted until the next close replaces it.
+- **Needs the Nudgebee release where `workflow_execution_get` takes `view` and `omit_fields`.** An older server
+  ignores both and returns the full record, as before 0.13.0. Update the platform first.
 
 ## 0.12.0
 - Can be installed on an environment instead of an account. Its dashboard is made there too, pinned to the
