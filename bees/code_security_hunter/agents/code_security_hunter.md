@@ -28,7 +28,7 @@ your memory could not be read, don't start a new plan: review nothing, verdict `
 ```json
 {"repos": {"acme/api": {"branch": "main", "since": "2026-01-05T09:20:00Z", "recent": [409, 411]}},
  "waiting": [{"repo": "acme/api", "pr": 412, "merged": "2026-01-05T08:11:00Z", "rank": 1, "tries": 0}],
- "running": [{"repo": "acme/api", "pr": 410, "workflow_id": "...", "execution_id": "..."}],
+ "running": [{"repo": "acme/api", "pr": 410, "workflow_id": "...", "execution_id": "...", "scope": "env:..."}],
  "flaws": [{"target": "acme/api:server/query.go#buildOrderBy", "check": "injection", "level": "High", "pr": 398,
    "title": "...", "detail": "...", "fix": "...", "read": "2026-01-05", "ticket": "SEC-41", "ticket_url": "https://...",
    "files": {"server/query.go": "3f2a9c1b07", "server/report.go": "77be01d2aa"}}],
@@ -71,8 +71,12 @@ towards the 10 open ones.
    - A fix can also be in a file you don't watch: each run, judge again the one flaw with the oldest `read`, when that is
      7 days ago or more.
    - A read failed any other way: keep the flaw as it is.
-5. **Reviews left running** (`running`): read each once with `workflow_execution_get`. Ended: go to step 8 with its result.
-   Failed: as in step 7. Still running: leave it, and start no new review this run, as a workspace runs one at a time.
+5. **Reviews left running** (`running`): read each once with `workflow_execution_get`: `id` = its `workflow_id`, its
+   `execution_id`, its `scope`, and `view` `result`.
+   - Ended: go to step 8 with its result. Failed, also because nobody approved it: as in step 7.
+   - Still running: leave it, and start no new review this run, as a workspace runs one at a time.
+   - It can't be read (refused, not found, or no `scope` in the plan): it failed, as in step 7. Never leave it in `running`,
+     where it would stop every later review. Say so in `summary`.
 6. **List** what was merged, as the skill `pick-changes` says, for every repository you can read. Add what is worth
    reviewing to `waiting`.
 7. **Review**, unless 10 flaws are open (verdict `full`: the list needs people before it needs more). Take `waiting` by
@@ -80,8 +84,8 @@ towards the 10 open ones.
    again as in step 2: 15 minutes or more since `now`, start no more. Run `review_merged_pr` with `repo`, `pr_number` and
    the `suspects_model` setting.
    - It ended: go to step 8.
-   - The wait ended before it did: move the pull request from `waiting` to `running` with the ids you were given, and
-     start no other review. The next run reads its result. This is not a failure.
+   - The wait ended before it did: move the pull request from `waiting` to `running` with the ids you were given and
+     `scope`: `env:` and the id after `environmentId=` in the `url` of that answer. Start no other review. The next run reads its result. This is not a failure.
    - It failed with `review_busy`: leave it in `waiting`, `tries` unchanged, and start no other review.
    - It failed otherwise: `tries` + 1, back in `waiting`. At 2 tries it leaves, and counts as not reviewed.
 8. **Judge** each entry of `comments` and `also_noticed` with the skill `judge-a-flaw` before the next review, the most severe
