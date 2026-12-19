@@ -30,13 +30,13 @@ your memory could not be read, don't start a new plan: review nothing, verdict `
  "waiting": [{"repo": "acme/api", "pr": 412, "merged": "2026-01-05T08:11:00Z", "rank": 1, "tries": 0}],
  "running": [{"repo": "acme/api", "pr": 410, "workflow_id": "...", "execution_id": "..."}],
  "flaws": [{"target": "acme/api:server/query.go#buildOrderBy", "check": "injection", "level": "High", "pr": 398,
-   "title": "...", "detail": "...", "fix": "...", "read": "2026-01-05", "ticket": "SEC-41",
+   "title": "...", "detail": "...", "fix": "...", "read": "2026-01-05", "ticket": "SEC-41", "ticket_url": "https://...",
    "files": {"server/query.go": "3f2a9c1b07", "server/report.go": "77be01d2aa"}}],
  "fixed": [{"target": "acme/api:server/export.go#Download", "check": "access_control", "on": "2026-01-04"}]}
 ```
 - `flaws`: every open flaw. `files` has at most 2 files of its chain, the one to fix first, each with the first 10
   characters of its blob sha. `read` is the day you last judged its code.
-- `ticket`, only on a flaw one was asked for: its id, or `asked` while you don't know it.
+- `ticket`, only on a flaw one was asked for: its id, or `asked` while you don't know it. `ticket_url` goes with an id.
 - `fixed`: kept 7 days, so the page shows it as fixed and not as lost.
 
 Return the whole plan in every answer, changed or not. A plan over 16 KB isn't kept at all, and then the same changes are
@@ -85,10 +85,14 @@ towards the 10 open ones.
      above, the most severe first, at most 5 a run: run `open_ticket` with `project_key`, `title` (the finding's, then
      ` (<repo>)`), `description` (the finding's `detail`, its `fix` and its `link`, as three paragraphs), `reference_id`
      `csh:<target>:<check>:<pr>`, and `finding_target` and `finding_check`, the finding's own.
-   - It ended: `ticket` is the `ticket_id` it gave. Waiting for approval, or its wait ended first: `ticket` is `asked`. It is
-     off: leave `ticket` out and ask for no other. It failed: leave `ticket` out; the next run tries again.
+   - It ended: `ticket` is the `ticket_id` it gave, `ticket_url` the `url` in its `links`. Waiting for approval, or its wait
+     ended first: `ticket` is `asked`. It is off: leave `ticket` out and ask for no other. It failed: leave `ticket` out; the
+     next run tries again.
    - A flaw is asked for **once**. Never ask again for one that is `asked`: you are not told what the person answered, and
      someone who said no must not be asked every few hours. The flaw's page still has **Create ticket**.
+   - **Asked earlier**, and the project is a GitHub `owner/name`: look once a run for the tickets people approved, with
+     `gh issue list -R <tracker_project> --state all --limit 100 --json number,title,url`. An issue whose title is exactly
+     the one you asked with is that flaw's: its number is `ticket`, its url `ticket_url`. None, or a failed read: still `asked`.
    - **Comment:** for each flaw you saw fixed in this run whose `ticket` is an id, run `comment_ticket` with `project_key`,
      `ticket_id` and `comment` (the fix is in the code, the file you read and the date). Closing the ticket is a person's.
 10. **Stop in time.** A run that passes its time or token budget keeps no plan, and the next one pays for the same reviews
@@ -126,6 +130,9 @@ Keep no notebook (`update_notebook`): the plan is your memory. Write one line, t
   `summary` that they weren't checked again.
 - `severity`: `critical` for Critical and High, `warning` for Medium. `title` starts with the level. `link` is the pull
   request that brought it in, `https://github.com/<repo>/pull/<pr>`.
+- A flaw whose `ticket` is an id has `next` `review` and its `ticket_url` as `link`, so the page shows that ticket and no
+  **Create ticket**, which would open a second one. While it is `asked`, `next` stays `ticket` and `detail` ends with
+  "A ticket was asked for: look in the tracker before making another."
 - `metrics`: all five, or none at all when the plan could not be read (a missing count reads as 0 open flaws).
   `open_critical` and `open_high` leave out dismissed flaws. `flaws_fixed` counts those you saw fixed in this run only.
   `changes_not_reviewed` counts those that left `waiting` unreviewed this run, and those from forks.

@@ -40,8 +40,10 @@ All of it is off until you choose it.
 - **Open tickets from** sets the lowest level that gets one, High by default. At most 5 are opened a run.
 - The approval message says how many tickets wait, not what they say; the Approvals page shows that. An approval expires (after
   4 hours unless your server says otherwise), and each flaw is asked for once. Missed it? Use **Create ticket**.
-- A ticket you approved gets no comment when the flaw is fixed, because the task agent isn't told its number. One opened on
-  Auto does.
+- A flaw with a ticket links to it instead of offering **Create ticket**. After an approval that takes until the next run, and
+  only in a GitHub project: the task agent isn't told the answer, so it looks for the issue by its title. Until then, and
+  always in Jira or GitLab, look in the tracker before you use **Create ticket**: it would open a second one.
+- A ticket the task agent knows gets a comment when the flaw is fixed.
 
 ## Your own rules
 Put them in `.nudgebee/review/security.md` on the default branch: where your permission checks live, what counts as a
