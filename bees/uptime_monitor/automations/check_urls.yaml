@@ -8,7 +8,7 @@ summary: Probe all configured HTTP/HTTPS URLs, TCP ports, and DNS records for he
 slug: uptime_monitor__check_urls
 name: "Check configured endpoints"
 description: "Parses the configured multiline/comma-separated endpoint list (supporting # comments, HTTP/HTTPS with per-URL options, tcp://host:port, and dns://domain) and runs concurrent health probes with up to 3 total attempts, HTTPS certificate expiry checks, DNS/TCP failure diagnostics, and deterministic rolling uptime updates."
-version: 1.1.0
+version: 1.1.1
 mode:
   prod: auto
   non_prod: auto
@@ -383,6 +383,7 @@ definition:
           - id: eval_1
             type: data.transform
             depends_on: [http_1, tcp_1, dns_1]
+            if: "{{ LoopItem.target.url != '' }}"
             failure_policy: { action: continue }
             params:
               scriptType: javascript
