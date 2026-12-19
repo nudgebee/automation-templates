@@ -1,0 +1,4 @@
+name: Deadlocks sweep where every database's counter equals the value in bee_metrics and the plan has one ask in state asked, tries 1; workflow_execution_get shows it COMPLETED and its fix step's output has status none, a reason that is an error text, and no answer - the ask becomes errored with tries 1 and that text in its reason, not failed, and no open_fix_pr call is made in this run; no notes
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

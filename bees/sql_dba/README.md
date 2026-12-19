@@ -66,6 +66,22 @@ What changed since v0.5:
     pass on the citations of a fix gives the file alone. A pattern whose fix is already in an open pull request
     links that pull request.
 
+- **A code search that did not finish is tried again** (0.14.6, #48123). An ask whose run failed
+  before the code agent answered (the AI request, the workflow, or its time limit) was kept as failed
+  for good, so its pattern said "look by hand" after one passing failure. It is now asked again a
+  day later, the next time its pattern is read, at most 3 tries. The fix step finds the pull request
+  an earlier try opened, open or closed, so a retry doesn't open a second one. Asks that earlier versions kept as
+  failed are read once more, and those that failed this way are asked again.
+  - A note that ends in "look by hand" now says why: the code agent gave up after 3 tries (and
+    whether the last one did not finish or was not approved in time), the fix changes CI
+    configuration, the code agent found no fix, or its answer can't be read any more. A note whose
+    ask waits for approval again says so.
+  - An ask that is due to be asked again keeps its whole plan entry past 30 days, so a later ask
+    keeps its key and the step still finds the pull request an earlier try opened.
+  - An ask is asked again only when its pattern deadlocks again (or its query is read again): the
+    run needs the statements to ask about. A pattern that stops repeating keeps its last note until
+    its finding closes.
+
 ## v0.5
 What changed since v0.4:
 - **Index advice, SQL Server** (`index_advice`, daily hygiene): the indexes SQL Server's optimizer
