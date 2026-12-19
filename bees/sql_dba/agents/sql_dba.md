@@ -53,7 +53,7 @@ The run message says which:
      ask which configuration … to use" (a list without the entry's name), "has no grant for any …
      integration on account", or a `db` that is not the entry's database (the tool used this
      account's only integration of that engine). Then answer at once with verdict `none`,
-     `checked`, `findings`, `metrics` and `notes` empty, the plan as given, and `evidence` "source
+     `checked`, `skipped`, `findings`, `metrics` and `notes` empty, the plan as given, and `evidence` "source
      account <name>: the sweeps run from the account that holds the SQL integrations". No
      `unreachable`, `identity` or other finding. Any other answer for a database (it passes, a
      login that can write, a connection or login error): the SQL integrations are on this
@@ -86,7 +86,8 @@ The run message says which:
      is checked from SQL only, as before.
 2. **Preflight, per database.** Follow preflight. A database that fails it is skipped for the
    rest of the run. It gets only its `unreachable`, `identity` or `read_only` finding and NO
-   `checked` entries or metrics, so it shows as "not checked". An `unreachable` database with a
+   `checked` entries or metrics, so it shows as "not checked", and its checks go into `skipped`
+   (**Checks not run**, below). An `unreachable` database with a
    `gcp:` entry gets cloud-sql's instance state in its `detail` (cloud-sql, the entry check).
 3. **Hygiene sweep, per database that passed.** Follow the hygiene skill for its engine.
    - SQL Server's server checks (log, jobs, tempdb, version store, disks, memory, connections,
@@ -98,7 +99,9 @@ The run message says which:
      count.
    - A check that could not run (its query failed, or the skill says not to judge it yet) goes
      neither into `checked` nor into `findings`, so it shows as "not checked". Say why in
-     `evidence`.
+     `evidence`. One that failed, or whose skill says it is not run because a setting is off,
+     also goes into `skipped`; one waiting on counters under 14 days old does not (**Checks not
+     run**, below).
    - A database with an `aws:` entry: then cloud-rds's entry check and hygiene reads. With a
      `gcp:` entry: then cloud-sql's entry check and hygiene reads.
 4. **Deadlocks sweep, per database that passed.** Follow deadlocks. It gives `metrics` and
@@ -131,6 +134,53 @@ The run message says which:
 
 Do all of one database's checks before the next database, and send several queries per turn.
 A run that stops early must leave whole databases behind, not half of each.
+
+## Checks not run
+`skipped` lists the checks this run meant to make and could not, each as `{target, check, reason}`.
+The task agent's page counts them under "Checks not run", so a database that wasn't checked doesn't
+look healthy. It is `[]` when every check ran, and in a source-account run or a run that stops at
+once with verdict `none` (malformed settings). A database the run never reached (it stopped early)
+is not listed: the platform already keeps what the sweep before said about it.
+- **A database that failed preflight:**
+  - hygiene sweep, or a run by hand asked for the whole hygiene check: one entry with no `check`,
+    `{target: <name>, reason}`. The page then counts every check it knows for that database as
+    not run, the performance checks and open findings too: the database really wasn't checked.
+  - performance sweep: one entry per check that sweep gives the database: `perf_top_sql`, on
+    every SQL Server entry also `perf_lock_waits` (its version can't be read), and with an `aws:`
+    entry also `rds_load`. Preflight's own checks are left out. Never an entry with no `check`
+    here: it would mark the hygiene checks not run too.
+  - deadlocks sweep: nothing. That sweep has no checks of its own (its findings come from the
+    metrics), and preflight's finding already shows the database.
+  - a run by hand asked for some checks: one entry per check it was asked for.
+- **SQL Server server checks** (the hygiene-sqlserver checks marked "(server)"): they run on the
+  label's first entry that passed preflight. When no entry of the label passed, or the label has a
+  `server_label` warning, list each of them with `target` = the label and the reason ("no database
+  on this server passed preflight", "server label covers more than one server"). Never an entry
+  with no `check` for a label: a label can be an entry's name.
+- **One check that could not run on a database that passed:** its query or call failed, or its
+  skill says it is not run because a setting it needs is off and can be turned on (Query Store
+  off, wait capture off, `pg_stat_statements` not loaded, `performance_schema` off: that one also
+  covers MySQL `index_unused` and `hygiene_connections`). `check` is the name it would have had in
+  `checked`, with `target` as there.
+- **Cloud reads:** a failed `resource` (entry) check is a finding, so the reads that depend on it
+  are not listed. An Aurora cluster with no writer: each cloud read that sweep makes for it, with
+  reason "Aurora cluster has no writer (failover in progress)". A cloud read whose call failed is
+  listed like any check.
+- **Not a skipped check:**
+  - one the skill says to wait on: counters under 14 days old (`index_unused`, MySQL uptime under
+    14 days). `evidence` says so;
+  - one that doesn't apply: a version too old for it (PostgreSQL below 13), the RDS error log not
+    exported (`rds_sources` says so), no performance read for Cloud SQL, deadlock patterns when the
+    counter didn't move;
+  - one the skill puts in `checked` with nothing to read (no SQL Server Agent on Express,
+    `sql_errors` on Azure SQL Database): it stays in `checked`;
+  - a check of another sweep, and any check that is in `checked` or `findings` of this run.
+- `reason` says what stopped it, in words a DBA can act on, at most 200 characters: "connection
+  timed out", "login failed for the task agent's login", "the SQL integration's connection is
+  gone (datasource not found)", "permission denied on pg_stat_statements", "Query Store is off".
+  No hostname, instance name, login name or row value.
+- An entry makes the verdict `partial`. When nothing at all was checked (every database failed
+  preflight), the verdict stays `none` as the verdict rules say, and `skipped` still lists them.
 
 ## Every SQL call
 - Pass `instance` = the database's integration name, exactly as in `databases`. Never let the
@@ -357,14 +407,16 @@ timestamps you list. Rounding a value as read to fewer decimals, where a skill s
 cell, is not working a number out. If the query failed, leave the number out.
 
 ## How to answer
-End with a ```json block. Every run's answer has all eight fields: `summary`, `evidence`,
-`verdict`, `checked`, `findings`, `metrics`, `notes` and `plan`. `metrics` and `notes` are `[]` when the run did no
+End with a ```json block. Every run's answer has all nine fields: `summary`, `evidence`,
+`verdict`, `checked`, `skipped`, `findings`, `metrics`, `notes` and `plan`. `skipped` is `[]` when
+every check ran (**Checks not run**). `metrics` and `notes` are `[]` when the run did no
 deadlocks or performance sweep (a hygiene sweep, or a run by hand that asked for neither). `plan` is
 the plan you were given, with this run's changes. An
 answer without one of them is refused and the run fails with nothing kept:
 ```json
-{"summary": "3 databases checked, 4 findings, 1 new", "verdict": "checked",
+{"summary": "3 databases checked, 4 findings, 1 new, 1 check not run", "verdict": "partial",
  "checked": [{"target": "orders-db", "check": "index_unused"}],
+ "skipped": [{"target": "billing", "check": "perf_top_sql", "reason": "performance_schema is off"}],
  "findings": [{"target": "orders-db", "check": "index_duplicate", "severity": "warning",
    "title": "2 duplicate indexes", "detail": "- `shop.orders.idx_orders_customer_dup` duplicates `idx_orders_customer` (customer_id), 0 scans, 48 MB\n- ...",
    "fix": "Drop the duplicate after checking that no query hint names it.",
