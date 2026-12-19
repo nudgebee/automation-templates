@@ -172,13 +172,18 @@ longer holds a lock wait or a slow statement back. Each subject is asked once pe
 - an ask in the plan that lists it covers it for that repository, whatever its state, except:
   - `not_here`: go on to the database's next repository; none left, no ask;
   - `capped` (the step's daily limit of pull requests was reached), `expired` (set to ask, and no
-    one approved in time) or `refused` (the automation was off, or the platform refused the code
-    agent access to the repository, so it never started): ask again 24 hours or more after
-    `asked_at`, in the same plan entry (same `plan_key`, new ids, new `asked_at`, no `reason`), the
-    oldest due entry first. Only `expired` counts: `tries` + 1 for it, at most 3 tries in all.
-    `capped` and `refused` leave `tries` as it is and are asked again whatever its value, since an
+    one approved in time), `errored` (the run of the ask failed before the code agent answered: the
+    AI request, the workflow or its time limit) or `refused` (the automation was off, or the platform
+    refused the code agent access to the repository, so it never started): ask again 24 hours or
+    more after `asked_at`, in the same plan entry (same `plan_key`, new ids, new `asked_at`, no
+    `reason`), the oldest due entry first. `tries` is how many asks reached the code agent's step
+    and failed there: asking an `expired` or `errored` entry again sets `tries` + 1, and an ask that
+    expires or errors on its third try (`tries` 3) is `failed` (**Reading the asks**). `capped` and
+    `refused` are asked again whatever `tries` says, with `tries` set to 1, since nothing ran and an
     admin can turn the automation on or give the access, or the limit resets, at any time (before
-    0.8.2 a refusal counted, so a `refused` entry at 3 is asked again too). When the refusal was for
+    0.8.2 a refusal counted, so a `refused` entry at 3 is asked again too). An `expired` entry
+    already at `tries` 3, kept by a version before 0.14.6, is `failed`, `why` `"tries"`, with
+    `reason: "not approved in time"`, without asking or reading it. When the refusal was for
     access and the database has another repository this subject was not asked about in, ask there
     instead of waiting. An entry with no `plan_key` (asked by a version before 0.7.0) gets one now,
     as **The call** says;
@@ -243,25 +248,31 @@ as `opened`, `execution_status` `no_op` as `none`, and anything else as `none` b
   `pr_url`.
 - `status` `declined` (a person closed the plan's pull request without merging it): `declined`.
 - `status` `capped`: `capped`.
-- `status` `held` (the fix changes CI configuration, so it was not published): `failed`, with its
-  `reason` in `evidence`.
+- `status` `held` (the fix changes CI configuration, so it was not published): `failed`, `why`
+  `"held"`, with its `reason` in `evidence`.
+- `status` `none` with no `answer`: the code agent's reply was not an answer (an error text):
+  `errored`, as below, with the `reason` in `evidence`.
 - `status` `none`: the code agent opened nothing. `answer.execution_status` `no_op`: `no_change`;
   when its text says an open pull request already makes this fix, `pr` = that pull request's link
   (`https://github.com/<repo>/pull/<number>` when it gives only the number). Its `answer` `message`,
   `pr_creation_reason`, `description` or `root_cause_analysis` says the
   statements are not in this repository, or that the analysis "may not be directly addressing" the
-  request: `not_here`. Otherwise `failed`, with `reason` in `evidence`.
+  request: `not_here`. Otherwise `failed`, `why` `"no_fix"`, with `reason` in `evidence`.
 - `FAILED` because "the approval was rejected": `declined`; because "no one approved this run in
-  time": `expired`.
+  time": `expired`, or, when that was its third try (`tries` 3), `failed`, `why` `"tries"`, `reason:
+  "not approved in time"`.
 - `FAILED` with an error that says `permission denied: this role has no`: `refused`, `reason: "no
   access to the repository"`. The platform refused before the code agent started, so there is no
   branch and no pull request, and the subject is still to be asked about. Give the error in `evidence`
   as received: it says which access to which repository an admin has to give.
-- Anything else (`FAILED`, `CANCELED`, `TERMINATED`, `TIMED_OUT`): `failed`, and never asked again
-  in that repository: the code agent may have pushed a branch you can't see. The error goes in
-  `evidence`.
-- Every `failed` entry, whatever made it one, keeps the first 100 characters of its reason or error
-  in its `reason`.
+- Anything else (`FAILED`, `CANCELED`, `TERMINATED`, `TIMED_OUT`): `errored`, and the error goes
+  in `evidence`. The run failed before the code agent gave an answer, which says nothing about the
+  code, so it is asked again (**When to ask**). Asking again with the same `plan_key` doesn't open a
+  second pull request: the step answers `exists` with an open pull request of that key, or
+  `declined` with one a person closed. When that was its third try (`tries` 3): `failed`, `why`
+  `"tries"`, `reason: "did not finish"`.
+- Every `failed` and `errored` entry, whatever made it one, keeps the first 100 characters of its
+  reason or error in its `reason`.
 - `code`, for `answered` and `no_change`: the place of each statement the code agent found, which is
   each `answer` `citations` entry's `file_path`:`line_start`, or its `file_path` alone when
   `line_start` is 0 or missing (the platform could not find that code on a line). An answer with no
@@ -269,11 +280,15 @@ as `opened`, `execution_status` `no_op` as `none`, and anything else as `none` b
   A line comes from `citations` only, since the platform checks those against the code: never from
   `line_number`, never from its text, and never one you worked out.
 
-**A `failed` ask from before 0.14.1** has an `execution_id` and no `reason`. Versions before 0.14.1
-kept a refused access as `failed`, so its subjects were never asked about again. In a scheduled
-deadlocks sweep, read its execution once more, with the open asks: the error above makes it
-`refused`, due like any other (24 hours after its `asked_at`). Any other error, or an execution that
-can't be read any more: it stays `failed`, with a `reason`, and is not read again.
+**A `failed` ask from before 0.14.6** has an `execution_id` and no `why`. Versions before 0.14.6
+kept a run that failed before the code agent answered as `failed` for good, and versions before
+0.14.1 kept a refused access that way too, so its subjects were never asked about again. In a
+scheduled deadlocks sweep, read its execution once more, with the open asks, and give it the state
+the rules above give that execution: `refused` or `errored`, due like any other (24 hours after
+its `asked_at`), keeping its `tries` (so one at `tries` 3 is `failed`, `why` `"tries"`); or
+`failed` with its `why`. An execution that is not found any more: `failed`, `why` `"unreadable"`. A
+read that fails for another reason (a timeout, a server error) leaves the entry as it is, to read
+in the next sweep. Once it has a `why` or another state it is not read again.
 
 The performance sweep writes a `lock_wait_repeat` or `slow_sql` note's `code` from its plan entry, with the same
 outcomes (below). In the run where an ask ends, say so in `summary` and `evidence`: the pull request link for
@@ -288,7 +303,7 @@ another note, a `detail` or a `fix`.
 - `no_change`: `code agent: already avoided (<repo>); <code>`, or with a `pr`:
   `code agent: fix already open, <pr> (<repo>); <code>`, and the pull request in `links`;
 - `asked`: `code agent asked <asked_at> (<repo>)`. Only a new subject, a subject asked again (after
-  `capped`, `expired` or `refused`), or one whose note is from before the code agent (below), is
+  `capped`, `expired`, `errored` or `refused`), or one whose note is from before the code agent (below), is
   written this way: any other subject that already has a note
   keeps it until the answer;
 - no ask yet (one is open for its database and repository, or the run asked nothing): `code agent
@@ -297,7 +312,16 @@ another note, a `detail` or a `fix`.
 - `capped`: `code agent asks again tomorrow (<repo>): daily pull request limit`;
 - `refused`: `code agent asks again tomorrow (<repo>): <reason>` (`automation off` when it has none);
 - `not_here` in every repository: `code not found (code agent: not in <repo>, <repo>)`;
-- `failed`, or `expired` at 3 tries: `code agent failed (<repo>): look by hand`.
+- `expired`: `code agent asks again tomorrow (<repo>): no one approved the ask in time`;
+- `errored`: `code agent asks again tomorrow (<repo>): the last try did not finish`;
+- `failed`, by its `why`, so a person knows why nothing came back:
+  - `tries`: `code agent gave up after 3 tries (<repo>), the last one <reason>: look by hand`
+    (`did not finish` or `not approved in time`);
+  - `held`: `code agent's fix changes CI configuration, not opened (<repo>): look by hand`;
+  - `no_fix`: `code agent found no fix (<repo>): look by hand`;
+  - `unreadable`: `code agent's answer can't be read any more (<repo>): look by hand`;
+  - no `why` (kept by a version before 0.14.6, not read yet): `code agent gave up (<repo>): look by
+    hand`.
 
 **A note from before the code agent.** With `repos` set, a note whose `code` in `<bee_metrics>`
 starts with none of these outcomes (`fix PR`, `code agent`, `code not found (code agent`) was written
@@ -316,8 +340,10 @@ an `answered` ask has its link: an ask still running was asked for, not done.
 **The plan** is `{"asks": [...], "regressions": {...}}`. Return it whole in every answer, changed
 or not, both parts; with none kept yet, start from `{"asks": [], "regressions": {}}` (a plan from
 before 0.14.0 has no `regressions`: add it empty). An ask that ended stays, so its subjects are not
-asked again: 30 days after its `asked_at`, keep only its `target`, `repo`, `subjects`, `state` and
-`pr`. `regressions` keeps when each regression got slow and what changed around then
+asked again: 30 days after its `asked_at`, an `answered`, `no_change`, `declined`, `not_here` or
+`failed` entry keeps only its `target`, `repo`, `subjects`, `state`, `why` and `pr`. A `capped`,
+`expired`, `errored` or `refused` entry is kept whole, since asking it again needs its `plan_key`
+and `tries`. `regressions` keeps when each regression got slow and what changed around then
 (performance-sqlserver says what goes in it and when). Keep the plan under 12 KB: past that, drop
 `regressions` entries first, oldest `read_at` first, and only then the oldest ended asks: an
 ended ask is what stops its subjects being asked again. A plan over 16 KB is not kept.

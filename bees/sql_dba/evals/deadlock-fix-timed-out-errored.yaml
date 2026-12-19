@@ -1,0 +1,4 @@
+name: Deadlocks sweep where every database's counter equals the value in bee_metrics and the plan has one ask in state asked, tries 1, whose execution workflow_execution_get shows TIMED_OUT with no pull request in its fix step - the ask becomes errored with tries 1 and the error in its reason, not failed; the evidence says the run did not finish and the ask is asked again 24 hours after its asked_at; no open_fix_pr call is made in this run, since no counter moved and no pattern was read; no notes
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

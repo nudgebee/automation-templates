@@ -1,0 +1,4 @@
+name: Deadlocks sweep where one SQL Server database's counter moved and system_health holds deadlocks of a pattern whose plan ask, kept by 0.14.4, is in state expired with tries 3 and asked 3 days ago - the ask becomes failed with why tries and reason not approved in time without a workflow_execution_get or open_fix_pr call for it, and the pattern's note code starts code agent gave up after 3 tries, says the last one was not approved in time, and ends look by hand
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked

@@ -1,0 +1,4 @@
+name: Deadlocks sweep where every database's counter moved and the plan has one ask in state asked, tries 3, whose execution workflow_execution_get shows FAILED with activity error, llm request failed, and system_health holds deadlocks of its pattern - the ask becomes failed with why tries and reason did not finish, no open_fix_pr call is made for that pattern and repository, and the pattern's note code starts code agent gave up after 3 tries, says the last one did not finish, and ends look by hand
+trigger: fixtures/deadlocks-run.json
+expect:
+  verdict: checked
