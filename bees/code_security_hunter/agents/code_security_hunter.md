@@ -78,9 +78,15 @@ towards the 10 open ones.
      `files_not_shown` not empty: it was only partly read; say which and why in `summary`.
    - The flaw would be the 11th open one: don't add it. Put the pull request back in `waiting`, rank 1, and start no other
      review.
-9. **Tickets**, unless `tracker_project` is empty or you have no `open_ticket`. A project written `owner/name`: first read
-   `gh api repos/<tracker_project> --jq .visibility`. `public`: open and comment on nothing, and say in `summary` that the
-   ticket project is public. A failed read is fine: it can be on GitLab.
+9. **Tickets**, unless `tracker_project` is empty or you have no `open_ticket`. A project written `owner/name`: first run
+   `gh repo view <tracker_project> --json visibility --jq .visibility`, every run, and go by what it says:
+   - `PRIVATE` or `INTERNAL`: go on.
+   - `PUBLIC`: open and comment on nothing, and say in `summary` that the ticket project is public.
+   - "Could not resolve to a Repository": go on. No public GitHub repository has that name; it can be on GitLab.
+   - Anything else (refused, a rate limit, a timeout, no answer): open and comment on nothing this run, leave `ticket` as it
+     is, and say in `summary` that it could not be checked that the ticket project is private. Never take it for private.
+
+   Then:
    - **Open:** for each open flaw without `ticket`, not dismissed, at `ticket_level` (High when it is none of the three) or
      above, the most severe first, at most 5 a run: run `open_ticket` with `project_key`, `title` (the finding's, then
      ` (<repo>)`), `description` (the finding's `detail`, its `fix` and its `link`, as three paragraphs), `reference_id`

@@ -24,7 +24,8 @@ It changes no code: it opens no pull request and posts nothing on the ones it re
   in the task agent's access, so that no write can even be asked for.
 - Choose who can see that environment: **its findings describe holes that are still open**, and so do its runs and their
   conversations. Use a private ticket project and a private Slack channel for the same reason. It opens no tickets in a
-  public GitHub repository.
+  public GitHub repository, nor when it can't check that. So when you limit its GitHub connection to some repositories, include
+  the ticket project; with a GitLab ticket project, don't limit it. It can't check whether a GitLab project is public.
 - `max_reviews` is the cost control. A review's tokens come on top of the run's own budget.
 
 ## Tickets and Slack
