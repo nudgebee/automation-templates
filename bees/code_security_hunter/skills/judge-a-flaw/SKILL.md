@@ -8,6 +8,8 @@ The review already checked each thing it reports against the pull request. You c
 against what counts as a flaw here. It also reports ordinary bugs now and then: drop those.
 
 ## 1. Read the code on the default branch
+On a limited connection, read as §6 says instead.
+
 Read the lines named, the check that should stop the request, and who calls the code:
 `gh api "repos/<repo>/contents/<path>?ref=<branch>" --jq '.sha, (.content | @base64d)'`
 (for a long file add `| head -<to> | tail -<count>`; `sed` waits for a person's approval; a file over 1 MB comes back empty). Find callers with `gh search code --repo <repo> "<name>"`. At most 6
@@ -68,3 +70,25 @@ Read the code again and answer §2 question 3 once more. Set `read` to today.
 - `fix`: the one change that closes it, where it belongs, at most 200 characters. If a sibling path already has the right
   check, name it.
 - `link`: the pull request that brought it in.
+
+## 6. On a limited connection
+Files can't be read there, but merged pull requests can. Which ones touched a flaw's `files`, oldest first (on one line):
+```
+gh pr list -R <repo> --state merged --base <branch> --limit 100 --json number,mergedAt,files --jq '[.[] | select(.mergedAt >= "<from>") | select((.files | length) >= 100 or any(.files[].path; . == "<path>" or . == "<other path>"))] | sort_by(.mergedAt) | .[].number'
+```
+It also gives those with 100 files or more, as GitHub lists no more than 100. Read each with `gh pr diff <number> -R <repo>`. A
+diff that comes back cut off before the flaw's files counts as failed.
+
+- **An open flaw**, every run: `<from>` is one hour before its `seen` (none: the start of its `read` day). The call and
+  every diff came back: `seen` is this run's `now`. One failed: the flaw stays open and `seen` stays as it was, so that the
+  next run looks again. None touched it: still open, `read` unchanged. Some: read their diffs in order, then §4; what the
+  last of them leaves counts.
+  **Fixed** only when you read the added lines of the missing check, on the way the input takes, and no later diff takes them
+  out. Code moved or deleted in a diff: follow §4 with what the diffs show. A title, or a pull request that says it fixes
+  it, is no proof. Can't tell: still open.
+- **A flaw a review just reported**: read the diff of its own pull request, and of those from this call with `<from>` = when
+  it was merged. For code outside the diffs, such as callers and middleware, take what the review says it read, as it had the
+  whole repository. Nothing in the review or the diffs answers one of the four questions in §2: not a flaw. A diff failed:
+  go by the review alone, and say in `detail` that the code wasn't read again. Never drop a flaw because a diff failed.
+  `seen` is `now` when all of it came back, else the time its pull request was merged.
+- Leave the shas in `files` as they are; a file you add gets `""`. In the note's `detail`, name the pull requests you read, not "on main".

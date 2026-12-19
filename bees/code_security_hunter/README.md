@@ -26,6 +26,10 @@ It changes no code: it opens no pull request and posts nothing on the ones it re
   conversations. Use a private ticket project and a private Slack channel for the same reason. It opens no tickets in a
   public GitHub repository, nor when it can't check that. So when you limit its GitHub connection to some repositories, include
   the ticket project; with a GitLab ticket project, don't limit it. It can't check whether a GitLab project is public.
+- **Limiting its GitHub connection to some repositories** works, with less to go on: it can't read files there, only merged
+  pull requests. It sees a flaw fixed when the fix comes in a merged pull request that changes one of the flaw's files. A fix
+  pushed straight to the branch, or made in another file or after the file was renamed, leaves the flaw open until a person dismisses it. It reviews at most 2 changes a run. It sees the
+  100 most recently opened of the merged pull requests, which is enough for all but the busiest repositories.
 - `max_reviews` is the cost control. A review's tokens come on top of the run's own budget.
 
 ## Tickets and Slack

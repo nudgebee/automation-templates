@@ -35,7 +35,8 @@ your memory could not be read, don't start a new plan: review nothing, verdict `
  "fixed": [{"target": "acme/api:server/export.go#Download", "check": "access_control", "on": "2026-01-04"}]}
 ```
 - `flaws`: every open flaw. `files` has at most 2 files of its chain, the one to fix first, each with the first 10
-  characters of its blob sha. `read` is the day you last judged its code.
+  characters of its blob sha (`""`: not known). `read` is the day you last judged its code.
+  `seen`, on a limited connection only: the time up to which you read the merged pull requests that touched its files.
 - `ticket`, only on a flaw one was asked for: its id, or `asked` while you don't know it. `ticket_url` goes with an id.
 - `fixed`: kept 7 days, so the page shows it as fixed and not as lost.
 
@@ -49,11 +50,23 @@ towards the 10 open ones.
 1. **Scope.** `repos` empty: verdict `no_scope`, every list empty, and one `evidence` claim that says so. A repository no
    longer in `repos`: drop its part of the plan, flaws too.
 2. **Time.** `now` is the `Date` of `gh api -i /rate_limit | grep -i '^date:'` (UTC). It is also when this run started.
-3. **Each repository's branch**, every run: `gh api repos/<repo> --jq .default_branch`. It fails: the repository can't be
-   read. Put it in `skipped`, leave all it has in the plan as it is, and do nothing else for it this run.
-4. **Open flaws first.** For each flaw of a repository you can read, get the blob of each of its `files` on the branch, up
-   to 5 files in one command: `gh api "repos/<repo>/contents/<path>?ref=<branch>" --jq .sha`, joined with ` ; `.
+   The answer says the command isn't allowed ("scoped to specific repos", "repo-scoped role", "chains more than one shell
+   operation"): the GitHub connection is **limited** to some repositories. Any other failure, such as a timeout or a rate
+   limit, doesn't mean that: try once more. Limited, `now` is the current time you were given, and for the whole run:
+   - Give `github_execute` its `repo`, and one `gh` command a call, on one line: no `|`, `>` or `;` outside quotes.
+   - No `gh api` and no `gh search`. You read code through merged pull requests, as the skill `judge-a-flaw` §6 says: in
+     step 4, in step 8, and wherever §1 or §4 would use `gh api`.
+   - You can't read the time again: start at most 2 reviews, whatever `max_reviews` says, and go by turns in step 10.
+   - Say in `summary`, when a flaw is open, that only fixes in merged pull requests are seen.
+3. **Each repository's branch**, every run: `gh repo view <repo> --json defaultBranchRef --jq .defaultBranchRef.name`. It
+   fails: the repository can't be read. Put it in `skipped`, leave all it has in the plan as it is, and do nothing else for
+   it this run.
+4. **Open flaws first.** On a limited connection do only §6 of the skill `judge-a-flaw` for each: none of this step, its 7 days
+   included. Otherwise, drop `seen` from the flaws, and for each flaw of a repository you can read, get the blob of each of
+   its `files` on the branch, up to 5 files in one command:
+   `gh api "repos/<repo>/contents/<path>?ref=<branch>" --jq .sha`, joined with ` ; `.
    - All the same: still open.
+   - A sha in the plan is `""`: judge it again, at most 2 such flaws a run, the oldest `read` first.
    - One differs or is missing: judge it again (skill `judge-a-flaw` §4).
    - A fix can also be in a file you don't watch: each run, judge again the one flaw with the oldest `read`, when that is
      7 days ago or more.
